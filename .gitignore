@@ -6,3 +6,18 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Fichiers de travail temporaires de traduction (racine du dépôt)
+/ch*.json
+/ch*.txt
+/chapter_*.json
+/temp*
+/draft*
+/pol[0-9]*
+/text_*.txt
+/orig_*.txt
+/glossary_[0-9]*.json
+
+# Python
+__pycache__/
+*.pyc
