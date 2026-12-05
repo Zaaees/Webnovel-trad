@@ -1,6 +1,63 @@
 import React, { useState, useEffect, useRef } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, Type, Palette, Compass, RefreshCw, Sparkles, Check, Maximize2, Minimize2 } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Type, Compass, Sparkles, Check, Maximize2, Minimize2 } from "lucide-react";
 import { WebnovelProject, Chapter } from "../types";
+
+type ReaderTheme = "parchment" | "sepia" | "paper" | "darkwood";
+type LightTheme = Exclude<ReaderTheme, "darkwood">;
+
+interface ReaderSettings {
+  fontSize: number;
+  lineHeight: number;
+  measure: number; // max column width, in em of the text size
+}
+
+const MIN_FONT_SIZE = 14;
+const MAX_FONT_SIZE = 40;
+
+const LINE_HEIGHTS = [
+  { label: "Serré", value: 1.5 },
+  { label: "Normal", value: 1.7 },
+  { label: "Aéré", value: 1.9 },
+];
+
+const MEASURES = [
+  { label: "Étroite", value: 28 },
+  { label: "Normale", value: 34 },
+  { label: "Large", value: 40 },
+];
+
+const THEMES: { id: ReaderTheme; label: string; swatch: string }[] = [
+  { id: "parchment", label: "Parchemin", swatch: "bg-[#fcf8f2]" },
+  { id: "sepia", label: "Sépia", swatch: "bg-[#f4edd8]" },
+  { id: "paper", label: "Papier", swatch: "bg-white" },
+  { id: "darkwood", label: "Nuit", swatch: "bg-[#1d1916]" },
+];
+
+function loadReaderSettings(): ReaderSettings {
+  const defaults: ReaderSettings = {
+    fontSize: window.innerWidth < 1024 ? 19 : 21,
+    lineHeight: 1.7,
+    measure: 34,
+  };
+  try {
+    const stored = JSON.parse(localStorage.getItem("reader_settings") || "null");
+    if (stored && typeof stored === "object") return { ...defaults, ...stored };
+  } catch {
+    // ignore corrupted settings
+  }
+  return defaults;
+}
+
+// French spacing rules applied at display time only (the stored translation is untouched):
+// narrow no-break space before ; ! ? and no-break space before : and inside « »,
+// so that punctuation never starts a new line on its own.
+function frenchTypography(text: string): string {
+  return text
+    .replace(/[ \u00A0\u202F]+([!?;])/g, "\u202F$1")
+    .replace(/[ \u00A0\u202F]+([:»])/g, "\u00A0$1")
+    .replace(/«[ \u00A0\u202F]+/g, "«\u00A0")
+    .replace(/^([—–]) /, "$1\u00A0");
+}
 
 interface BookReaderProps {
   projects: WebnovelProject[];
@@ -25,10 +82,16 @@ export default function BookReader({
   readChapterIds,
   onToggleRead,
 }: BookReaderProps) {
-  const [fontSize, setFontSize] = useState<number>(36);
-  const [readerTheme, setReaderTheme] = useState<"parchment" | "sepia" | "paper" | "darkwood">(
-    isDarkMode ? "darkwood" : "parchment"
-  );
+  const [settings, setSettings] = useState<ReaderSettings>(loadReaderSettings);
+  const [lightTheme, setLightTheme] = useState<LightTheme>(() => {
+    const stored = localStorage.getItem("reader_theme");
+    return stored === "sepia" || stored === "paper" ? stored : "parchment";
+  });
+  // The night theme follows the app-wide dark mode, so the two can never disagree
+  const readerTheme: ReaderTheme = isDarkMode ? "darkwood" : lightTheme;
+  const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [hudHidden, setHudHidden] = useState<boolean>(false);
+  const [progress, setProgress] = useState<number>(0);
   const [showChaptersMobile, setShowChaptersMobile] = useState<boolean>(false);
   const [isZenMode, setIsZenMode] = useState<boolean>(() => {
     return localStorage.getItem("reader_zen_mode") === "true";
@@ -36,6 +99,36 @@ export default function BookReader({
   const [showToast, setShowToast] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string>("");
   const wakeLockRef = useRef<any>(null);
+  const articleRef = useRef<HTMLElement>(null);
+  const chapterEndRef = useRef<HTMLDivElement>(null);
+  const chapterListRef = useRef<HTMLDivElement>(null);
+  const readChapterIdsRef = useRef<string[]>(readChapterIds);
+  readChapterIdsRef.current = readChapterIds;
+
+  useEffect(() => {
+    localStorage.setItem("reader_settings", JSON.stringify(settings));
+  }, [settings]);
+
+  const updateSettings = (patch: Partial<ReaderSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  };
+
+  const changeFontSize = (delta: number) => {
+    setSettings((prev) => ({
+      ...prev,
+      fontSize: Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, prev.fontSize + delta)),
+    }));
+  };
+
+  const chooseTheme = (theme: ReaderTheme) => {
+    if (theme === "darkwood") {
+      if (!isDarkMode) onToggleDarkMode();
+      return;
+    }
+    setLightTheme(theme);
+    localStorage.setItem("reader_theme", theme);
+    if (isDarkMode) onToggleDarkMode();
+  };
 
   // Sync zen mode state with HTML body class
   useEffect(() => {
@@ -143,6 +236,8 @@ export default function BookReader({
 
       if (savedParaIndex !== null) {
         const index = parseInt(savedParaIndex, 10);
+        if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+        window.scrollTo({ top: 0, behavior: "instant" });
         const focusTimeout = setTimeout(() => {
           const container = scrollContainerRef.current;
           const element = container?.querySelector(`[data-para-index="${index}"]`);
@@ -180,30 +275,61 @@ export default function BookReader({
     }
   }, [showToast]);
 
-  // Auto-mark as read timer when viewing a chapter
+  // Mark the chapter as read once its end has actually been reached
   useEffect(() => {
-    if (activeChapterId) {
-      const timer = setTimeout(() => {
-        if (!readChapterIds.includes(activeChapterId)) {
-          onToggleRead(activeChapterId);
+    if (!activeChapterId || !chapterEndRef.current) return;
+    const chapterId = activeChapterId;
+    const endMarker = chapterEndRef.current;
+    let observer: IntersectionObserver | null = null;
+    // Wait for the scroll reset / position restore before watching the end of the chapter
+    const startTimer = setTimeout(() => {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          if (!readChapterIdsRef.current.includes(chapterId)) {
+            onToggleRead(chapterId);
+          }
+          observer?.disconnect();
         }
-      }, 1500); // 1.5 seconds of viewing marks it as read
-      return () => clearTimeout(timer);
-    }
-  }, [activeChapterId, readChapterIds, onToggleRead]);
+      });
+      observer.observe(endMarker);
+    }, 600);
+    return () => {
+      clearTimeout(startTimer);
+      observer?.disconnect();
+    };
+  }, [activeChapterId, onToggleRead]);
 
-
-
-  // Sync reader theme with dark mode toggle
+  // Reading progress within the chapter (window scroll on mobile, inner column on desktop)
   useEffect(() => {
-    if (isDarkMode) {
-      setReaderTheme("darkwood");
-    } else {
-      if (readerTheme === "darkwood") {
-        setReaderTheme("parchment");
-      }
-    }
-  }, [isDarkMode]);
+    const update = () => {
+      const el = articleRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const scrollable = rect.height - window.innerHeight;
+      const value = scrollable <= 0 ? 1 : Math.min(1, Math.max(0, -rect.top / scrollable));
+      setProgress(value);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true, capture: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update, { capture: true });
+      window.removeEventListener("resize", update);
+    };
+  }, [activeChapterId]);
+
+  // Mobile toolbar: hide while scrolling down through the text, show again when scrolling up
+  useEffect(() => {
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - lastY) < 8) return;
+      setHudHidden(y > lastY && y > 120);
+      lastY = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const activeProject = projects.find((p) => p.id === selectedProjectId) || projects[0];
 
@@ -226,10 +352,42 @@ export default function BookReader({
 
   const activeChapter = sortedChapters.find((c) => c.id === activeChapterId);
 
+  // Remember the last chapter opened, so the next visit resumes here
+  useEffect(() => {
+    if (activeChapter && selectedProjectId) {
+      localStorage.setItem("reader_last_project", selectedProjectId);
+      localStorage.setItem(`reader_last_chapter_${selectedProjectId}`, activeChapter.id);
+    }
+  }, [activeChapter?.id, selectedProjectId]);
+
+  // Keep the current chapter visible in the chapter list (483 chapters is a long scroll)
+  useEffect(() => {
+    const list = chapterListRef.current;
+    if (!list) return;
+    const el = list.querySelector<HTMLElement>('[data-active-chapter="true"]');
+    if (el) {
+      list.scrollTop = el.offsetTop - list.clientHeight / 2 + el.clientHeight / 2;
+    }
+  }, [activeChapterId, showChaptersMobile, selectedProjectId, sortedChapters.length]);
+
   // Pagination index calculation
   const currentIndex = sortedChapters.findIndex((c) => c.id === activeChapterId);
   const prevChapter = currentIndex > 0 ? sortedChapters[currentIndex - 1] : null;
   const nextChapter = currentIndex < sortedChapters.length - 1 ? sortedChapters[currentIndex + 1] : null;
+
+  // Keyboard: ← / → for previous / next chapter
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowSettings(false);
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+      if (e.key === "ArrowLeft" && prevChapter) setActiveChapterId(prevChapter.id);
+      if (e.key === "ArrowRight" && nextChapter) setActiveChapterId(nextChapter.id);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [prevChapter?.id, nextChapter?.id, setActiveChapterId]);
 
   // Keep track of which paragraph is currently visible in the center area of the screen
   useEffect(() => {
@@ -280,6 +438,100 @@ export default function BookReader({
         return "reader-parchment border-amber-800/10";
     }
   };
+
+  // On mobile the chapter list replaces the text: remember where the reader was to come back to it
+  const mobileScrollYRef = useRef<number>(0);
+  const openChaptersMobile = () => {
+    mobileScrollYRef.current = window.scrollY;
+    setShowSettings(false);
+    setShowChaptersMobile(true);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+  const closeChaptersMobile = () => {
+    setShowChaptersMobile(false);
+    requestAnimationFrame(() => window.scrollTo({ top: mobileScrollYRef.current, behavior: "instant" }));
+  };
+
+  const segmentClass = (active: boolean) =>
+    `flex-1 px-2 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+      active
+        ? "bg-amber-700 text-white shadow-sm"
+        : "bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10"
+    }`;
+
+  // Reading settings popover, shared by the mobile and desktop toolbars
+  const renderSettingsPanel = () => (
+    <>
+      <div className="fixed inset-0 z-40" onClick={() => setShowSettings(false)} />
+      <div
+        className="absolute right-2 lg:right-0 top-full mt-2 z-50 w-72 max-w-[calc(100vw-2rem)] p-4 rounded-2xl border shadow-xl font-sans text-left flex flex-col gap-4 bg-white border-amber-100 text-stone-800 dark:bg-[#251e1a] dark:border-stone-700 dark:text-stone-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Taille du texte</div>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => changeFontSize(-1)} className={segmentClass(false)} title="Diminuer la taille">A−</button>
+            <span className="w-14 text-center text-xs font-mono font-bold">{settings.fontSize}px</span>
+            <button type="button" onClick={() => changeFontSize(1)} className={segmentClass(false)} title="Augmenter la taille">A+</button>
+          </div>
+        </div>
+
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Interligne</div>
+          <div className="flex gap-1.5">
+            {LINE_HEIGHTS.map((opt) => (
+              <button key={opt.value} type="button" onClick={() => updateSettings({ lineHeight: opt.value })} className={segmentClass(settings.lineHeight === opt.value)}>
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="hidden lg:block">
+          <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Largeur de colonne</div>
+          <div className="flex gap-1.5">
+            {MEASURES.map((opt) => (
+              <button key={opt.value} type="button" onClick={() => updateSettings({ measure: opt.value })} className={segmentClass(settings.measure === opt.value)}>
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Thème</div>
+          <div className="flex justify-between gap-1">
+            {THEMES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => chooseTheme(t.id)}
+                className="flex flex-col items-center gap-1 text-[10px] font-semibold cursor-pointer flex-1"
+              >
+                <span className={`w-8 h-8 rounded-full border border-stone-300 dark:border-stone-600 shadow-sm ${t.swatch} ${readerTheme === t.id ? "ring-2 ring-amber-600 ring-offset-2 ring-offset-white dark:ring-offset-[#251e1a]" : ""}`} />
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {activeChapter && (
+          <button
+            type="button"
+            onClick={() => onToggleRead(activeChapter.id)}
+            className={`lg:hidden w-full py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+              readChapterIds.includes(activeChapter.id)
+                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-400"
+                : "bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/10"
+            }`}
+          >
+            <Check className="w-3.5 h-3.5" />
+            {readChapterIds.includes(activeChapter.id) ? "Chapitre lu (annuler)" : "Marquer comme lu"}
+          </button>
+        )}
+      </div>
+    </>
+  );
 
   return (
     <div id="book-reader-container" className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-stretch">
@@ -339,15 +591,15 @@ export default function BookReader({
             {activeChapter && (
               <button
                 type="button"
-                onClick={() => setShowChaptersMobile(false)}
-                className="lg:hidden px-3 py-1.5 rounded-xl border border-stone-250 dark:border-stone-705 bg-stone-100/50 dark:bg-stone-800 text-stone-600 dark:text-stone-300 text-xs font-bold font-sans transition cursor-pointer hover:bg-stone-200 dark:hover:bg-stone-700"
+                onClick={closeChaptersMobile}
+                className="lg:hidden px-3 py-2 rounded-xl bg-amber-700 text-white text-xs font-bold font-sans transition cursor-pointer hover:bg-amber-600 shadow-sm"
               >
-                Fermer
+                Reprendre Ch. {activeChapter.number}
               </button>
             )}
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 max-h-[350px] lg:max-h-[500px]">
+          <div ref={chapterListRef} className="relative flex-1 overflow-y-auto space-y-1.5 pr-1 max-h-[65vh] lg:max-h-[500px]">
             {sortedChapters.length === 0 ? (
               <div className="text-center py-10 flex flex-col items-center gap-2 text-stone-400 dark:text-stone-500">
                 <Compass className="w-8 h-8 opacity-40 animate-pulse" />
@@ -362,6 +614,7 @@ export default function BookReader({
                 return (
                   <button
                     key={ch.id}
+                    data-active-chapter={isActive ? "true" : undefined}
                     onClick={() => setActiveChapterId(ch.id)}
                     className={`w-full text-left p-3 rounded-xl border text-xs font-sans transition-all flex items-center justify-between gap-2 cursor-pointer ${
                       isActive
@@ -402,12 +655,12 @@ export default function BookReader({
           <div className={`rounded-none lg:rounded-3xl border-0 lg:border shadow-none lg:shadow-md flex flex-col lg:overflow-hidden min-h-[550px] transition-all bg-stone-50 ${getThemeClass()}`}>
             
             {/* MOBILE MINIMALIST HUD */}
-            <div aria-hidden="true" className="flex lg:hidden items-center justify-between px-4 py-2.5 border-b border-black/5 dark:border-white/5 bg-black/2 font-sans select-none">
+            <div aria-hidden="true" className={`flex lg:hidden sticky top-0 z-30 items-center justify-between px-4 py-2.5 border-b border-black/5 dark:border-white/5 font-sans select-none transition-transform duration-200 ${getThemeClass()} ${hudHidden && !showSettings ? "-translate-y-full" : ""}`}>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowChaptersMobile(true)}
-                  className="p-1.5 px-2.5 rounded-xl border border-stone-250 dark:border-stone-705 bg-stone-50 dark:bg-stone-850 text-stone-700 dark:text-stone-300 text-xs font-bold flex items-center gap-1 transition active:scale-95 cursor-pointer hover:bg-stone-200 dark:hover:bg-stone-700 shadow-sm"
+                  onClick={openChaptersMobile}
+                  className="p-1.5 px-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-bold flex items-center gap-1 transition active:scale-95 cursor-pointer hover:bg-stone-200 dark:hover:bg-stone-700 shadow-sm"
                 >
                   <BookOpen className="w-3.5 h-3.5 text-amber-700 dark:text-amber-550" />
                   <span>Chapitres</span>
@@ -419,13 +672,30 @@ export default function BookReader({
                   className={`p-1.5 rounded-xl border transition flex items-center justify-center cursor-pointer shadow-sm ${
                     isZenMode
                       ? "bg-amber-700 border-amber-600 text-white font-bold"
-                      : "bg-stone-50 dark:bg-stone-855 border-stone-250 dark:border-stone-705 text-stone-700 dark:text-stone-300 hover:bg-stone-205 dark:hover:bg-stone-700"
+                      : "bg-stone-50 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-205 dark:hover:bg-stone-700"
                   }`}
                   title={isZenMode ? "Quitter le mode lecture immersive" : "Activer le mode lecture immersive"}
                 >
                   {isZenMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
                 </button>
+
+                <button
+                    type="button"
+                    onClick={() => setShowSettings(!showSettings)}
+                    className={`p-1.5 px-2.5 rounded-xl border transition flex items-center gap-1 cursor-pointer shadow-sm text-xs font-bold ${
+                      showSettings
+                        ? "bg-amber-700 border-amber-600 text-white"
+                        : "bg-stone-50 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300"
+                    }`}
+                    title="Réglages de lecture"
+                  >
+                    <Type className="w-3.5 h-3.5" />
+                    <span>Aa</span>
+                  </button>
               </div>
+
+              {/* The sticky toolbar is the positioning context of the panel */}
+              {showSettings && renderSettingsPanel()}
 
               <div className="text-right min-w-0">
                 <span className="text-[9px] opacity-60 font-bold uppercase tracking-wider block leading-none">
@@ -460,7 +730,7 @@ export default function BookReader({
                   className={`px-3 py-1.5 rounded-xl border text-[11px] font-sans font-bold tracking-tight transition flex items-center gap-1.5 cursor-pointer shadow-sm ${
                     readChapterIds.includes(activeChapter.id)
                       ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-400 font-extrabold"
-                      : "bg-stone-100/50 dark:bg-stone-800 border-stone-250 dark:border-stone-705 text-stone-600 dark:text-stone-300"
+                      : "bg-stone-100/50 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-600 dark:text-stone-300"
                   }`}
                   title={readChapterIds.includes(activeChapter.id) ? "Marquer ce chapitre comme non lu" : "Marquer ce chapitre comme lu"}
                   id="btn-manual-toggle-read"
@@ -481,7 +751,7 @@ export default function BookReader({
                     navigator.clipboard.writeText(directUrl);
                     alert("Lien direct copié ! Vous pouvez l'enregistrer dans vos favoris de navigateur.");
                   }}
-                  className="px-3 py-1.5 rounded-xl border border-stone-250 dark:border-stone-705 bg-stone-100/50 dark:bg-stone-800 text-stone-600 dark:text-stone-300 text-[11px] font-sans font-bold hover:bg-stone-150 dark:hover:bg-stone-700 transition cursor-pointer flex items-center gap-1.5 shadow-sm"
+                  className="px-3 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-100/50 dark:bg-stone-800 text-stone-600 dark:text-stone-300 text-[11px] font-sans font-bold hover:bg-stone-150 dark:hover:bg-stone-700 transition cursor-pointer flex items-center gap-1.5 shadow-sm"
                   title="Copier le lien direct vers cette page spécifique pour l'enregistrer dans vos favoris"
                   id="btn-copy-bookmark-link"
                 >
@@ -489,57 +759,23 @@ export default function BookReader({
                   <span>Lien Favori</span>
                 </button>
 
-                {/* FontSize controls */}
-                <div className="flex items-center gap-1.5 bg-black/5 dark:bg-white/5 rounded-xl p-1 border border-black/10 dark:border-white/10 font-sans">
+                {/* Reading settings (size, line height, width, theme) */}
+                <div className="relative">
                   <button
                     type="button"
-                    onClick={() => setFontSize(Math.max(16, fontSize - 2))}
-                    className="p-1 px-2.5 text-[11px] font-bold rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer transition active:scale-90"
-                    title="Diminuer la taille"
-                    id="btn-font-dec"
+                    onClick={() => setShowSettings(!showSettings)}
+                    className={`px-3 py-1.5 rounded-xl border text-[11px] font-sans font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm ${
+                      showSettings
+                        ? "bg-amber-700 border-amber-600 text-white"
+                        : "bg-stone-100/50 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-150 dark:hover:bg-stone-700"
+                    }`}
+                    title="Réglages de lecture : taille, interligne, largeur, thème"
+                    id="btn-reader-settings"
                   >
-                    A-
+                    <Type className="w-3.5 h-3.5" />
+                    <span>Affichage</span>
                   </button>
-                  <span className="text-[11px] font-mono font-bold px-1 tracking-tighter">
-                    {fontSize}px
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setFontSize(Math.min(60, fontSize + 2))}
-                    className="p-1 px-2.5 text-[11px] font-bold rounded-lg hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer transition active:scale-90"
-                    title="Augmenter la taille"
-                    id="btn-font-inc"
-                  >
-                    A+
-                  </button>
-                </div>
-
-                {/* Theme presets */}
-                <div className="flex items-center gap-1 bg-black/5 dark:bg-white/5 rounded-xl p-1 border border-black/10 dark:border-white/10">
-                  <button
-                    onClick={() => { setReaderTheme("parchment"); }}
-                    className={`w-5 h-5 rounded-full border border-stone-300 dark:border-stone-850 bg-[#fcf8f2] shadow-sm relative ${readerTheme === "parchment" ? "ring-2 ring-amber-600 scale-105" : "hover:scale-105"} cursor-pointer transition-transform`}
-                    title="Parchemin doux"
-                    id="btn-theme-parchment"
-                  />
-                  <button
-                    onClick={() => { setReaderTheme("sepia"); }}
-                    className={`w-5 h-5 rounded-full border border-stone-300 dark:border-stone-850 bg-[#f4edd8] shadow-sm relative ${readerTheme === "sepia" ? "ring-2 ring-amber-700 scale-105" : "hover:scale-105"} cursor-pointer transition-transform`}
-                    title="Sépia historique"
-                    id="btn-theme-sepia"
-                  />
-                  <button
-                    onClick={() => { setReaderTheme("paper"); }}
-                    className={`w-5 h-5 rounded-full border border-stone-300 dark:border-stone-850 bg-white shadow-sm relative ${readerTheme === "paper" ? "ring-2 ring-stone-400 scale-105" : "hover:scale-105"} cursor-pointer transition-transform`}
-                    title="Papier blanc pur"
-                    id="btn-theme-white-paper"
-                  />
-                  <button
-                    onClick={() => { setReaderTheme("darkwood"); onToggleDarkMode(); }}
-                    className={`w-5 h-5 rounded-full border border-stone-900 bg-[#1d1916] shadow-sm relative ${readerTheme === "darkwood" ? "ring-2 ring-amber-500 scale-105" : "hover:scale-105"} cursor-pointer transition-transform`}
-                    title="Nuit sombre"
-                    id="btn-theme-darkwood"
-                  />
+                  {showSettings && renderSettingsPanel()}
                 </div>
 
                 {/* Zen/Immersive Mode Toggle */}
@@ -549,7 +785,7 @@ export default function BookReader({
                   className={`p-1.5 px-2.5 rounded-xl border transition flex items-center justify-center cursor-pointer shadow-sm ${
                     isZenMode
                       ? "bg-amber-700 border-amber-600 text-white font-bold"
-                      : "bg-stone-100/50 dark:bg-stone-800 border-stone-250 dark:border-stone-705 text-stone-600 dark:text-stone-300 hover:bg-stone-150 dark:hover:bg-[#251e1a]"
+                      : "bg-stone-100/50 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-150 dark:hover:bg-[#251e1a]"
                   }`}
                   title={isZenMode ? "Quitter la lecture immersive (Normal)" : "Passer en lecture immersive (Zen)"}
                   id="btn-toggle-zen-mode"
@@ -562,11 +798,14 @@ export default function BookReader({
             </div>
 
             {/* Book Body Column wrapper */}
-            <div ref={scrollContainerRef} className="flex-1 lg:overflow-y-auto px-2 lg:px-16 pt-6 lg:pt-10 pb-16 flex flex-col min-h-0">
-              <div className="lg:max-w-2xl mx-auto w-full flex-1 flex flex-col justify-between">
+            <div ref={scrollContainerRef} className="flex-1 lg:overflow-y-auto px-5 sm:px-8 lg:px-16 pt-6 lg:pt-10 pb-16 flex flex-col min-h-0">
+              <div
+                className="mx-auto w-full flex-1 flex flex-col justify-between"
+                style={{ fontSize: `${settings.fontSize}px`, maxWidth: `${settings.measure}em` }}
+              >
                 
                 {/* Wrap Title and Narrative text in an <article> element for Read Aloud */}
-                <article className="flex-1 flex flex-col justify-between">
+                <article ref={articleRef} lang="fr" className="flex-1 flex flex-col justify-between">
                   {/* Elegant Title Header inside the page */}
                   <div className="text-center pb-6 lg:pb-8 border-b border-black/5 dark:border-white/5 mb-6 lg:mb-8">
                     <div aria-hidden="true" className="text-[11px] font-sans font-bold tracking-widest text-amber-800 dark:text-amber-550 uppercase">
@@ -583,8 +822,8 @@ export default function BookReader({
 
                   {/* Plain Narrative text (Lora serif, exquisite spacing) */}
                   <div
-                    style={{ fontSize: `${fontSize}px`, lineHeight: "1.9" }}
-                    className="text-left lg:text-justify select-text focus:outline-none flex-1 font-serif selection:bg-amber-700/20 space-y-5"
+                    style={{ lineHeight: settings.lineHeight }}
+                    className="text-left lg:text-justify hyphens-auto select-text focus:outline-none flex-1 font-serif selection:bg-amber-700/20 space-y-[0.85em]"
                   >
                     {activeChapter.translatedText
                       ? activeChapter.translatedText.split(/\n+/).map((para, index) => {
@@ -596,7 +835,7 @@ export default function BookReader({
                               data-para-index={index}
                               className="paragraph-item transition-all duration-200 hover:bg-amber-500/5 dark:hover:bg-amber-500/2 px-2 -mx-2 rounded-lg"
                             >
-                              {trimmed}
+                              {frenchTypography(trimmed)}
                             </p>
                           );
                         })
@@ -604,13 +843,16 @@ export default function BookReader({
                   </div>
                 </article>
 
+                {/* Reaching this marker marks the chapter as read */}
+                <div ref={chapterEndRef} aria-hidden="true" className="h-px" />
+
                 {/* Bottom Paginated Navigation UI */}
                 <div aria-hidden="true" className="flex items-center justify-between border-t border-black/5 dark:border-white/5 pt-10 mt-12 font-sans font-medium text-xs">
                   {prevChapter ? (
                     <button
                       type="button"
                       onClick={() => setActiveChapterId(prevChapter.id)}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 rounded-xl transition cursor-pointer active:scale-95 text-[#4a3525] dark:text-[#ded1be]"
+                      className="flex items-center gap-1.5 px-5 py-3 lg:px-4 lg:py-2 text-sm lg:text-xs bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 rounded-xl transition cursor-pointer active:scale-95 text-[#4a3525] dark:text-[#ded1be]"
                       id="btn-prev-page-bottom"
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -628,7 +870,7 @@ export default function BookReader({
                     <button
                       type="button"
                       onClick={() => setActiveChapterId(nextChapter.id)}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-amber-700 text-white hover:bg-amber-600 rounded-xl transition cursor-pointer active:scale-95 font-bold shadow-sm"
+                      className="flex items-center gap-1.5 px-5 py-3 lg:px-4 lg:py-2 text-sm lg:text-xs bg-amber-700 text-white hover:bg-amber-600 rounded-xl transition cursor-pointer active:scale-95 font-bold shadow-sm"
                       id="btn-next-page-bottom"
                     >
                       <span>Ch. {nextChapter.number}</span>
@@ -659,6 +901,16 @@ export default function BookReader({
         )}
 
       </div>
+
+      {/* Reading progress within the chapter */}
+      {activeChapter && !showChaptersMobile && (
+        <div aria-hidden="true" className="fixed top-0 left-0 right-0 h-[3px] z-50 pointer-events-none">
+          <div
+            className="h-full bg-amber-600 transition-[width] duration-150"
+            style={{ width: `${Math.round(progress * 100)}%` }}
+          />
+        </div>
+      )}
 
       {/* Toast de restauration de lecture */}
       {showToast && (

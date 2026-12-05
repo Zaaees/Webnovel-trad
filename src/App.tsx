@@ -100,6 +100,15 @@ Tout à coup, une ombre fugitive fendit la voûte céleste. Un hurlement sinistr
   }
 ];
 
+// Last chapter opened in the reader for this novel, else its first translated chapter
+function pickResumeChapterId(project: WebnovelProject): string | null {
+  const chapters = project.chapters || [];
+  const lastId = localStorage.getItem(`reader_last_chapter_${project.id}`);
+  if (lastId && chapters.some(c => c.id === lastId)) return lastId;
+  const firstDone = [...chapters].filter(c => c.status === "done").sort((a, b) => a.number - b.number)[0];
+  return firstDone?.id ?? chapters[0]?.id ?? null;
+}
+
 export default function App() {
   const [projects, setProjects] = useState<WebnovelProject[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
@@ -108,7 +117,14 @@ export default function App() {
   const [healthStatus, setHealthStatus] = useState<{ checked: boolean; active: boolean }>({ checked: false, active: false });
 
   // Main high-level tabs: "traduction" or "lecture"
-  const [activeTab, setActiveTab] = useState<"traduction" | "lecture">("traduction");
+  // Restored from the last visit so that opening the site lands back in the reader
+  const [activeTab, setActiveTab] = useState<"traduction" | "lecture">(() => {
+    return localStorage.getItem("app_last_tab") === "lecture" ? "lecture" : "traduction";
+  });
+
+  useEffect(() => {
+    localStorage.setItem("app_last_tab", activeTab);
+  }, [activeTab]);
 
   // Night Mode core state
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
@@ -236,11 +252,12 @@ export default function App() {
       .then(data => {
         if (data && data.length > 0) {
           setProjects(data);
-          setSelectedProjectId(data[0].id);
-          const activeProj = data[0];
-          if (activeProj && activeProj.chapters && activeProj.chapters.length > 0) {
-            setSelectedChapterId(activeProj.chapters[0].id);
-          }
+          // Without a deep link, resume the last novel and chapter read on this device
+          const lastProjectId = localStorage.getItem("reader_last_project");
+          const activeProj: WebnovelProject =
+            (!window.location.hash && data.find((p: WebnovelProject) => p.id === lastProjectId)) || data[0];
+          setSelectedProjectId(activeProj.id);
+          setSelectedChapterId(pickResumeChapterId(activeProj));
         } else {
           // If empty, fall back to seed projects
           saveToStorage(SEED_PROJECTS);
@@ -585,7 +602,7 @@ export default function App() {
     }`}>
       
       {/* RICH BROWN HARVEST LITERARY HEADER */}
-      <header id="main-header" aria-hidden={activeTab === "lecture" ? "true" : undefined} className="border-b border-amber-900/10 dark:border-stone-800 bg-white/95 dark:bg-[#201915]/95 backdrop-blur-md sticky top-0 z-40 px-6 py-4 shadow-sm transition-colors">
+      <header id="main-header" aria-hidden={activeTab === "lecture" ? "true" : undefined} className={`border-b border-amber-900/10 dark:border-stone-800 bg-white/95 dark:bg-[#201915]/95 backdrop-blur-md ${activeTab === "lecture" ? "relative" : "sticky top-0"} z-40 px-6 py-4 shadow-sm transition-colors`}>
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
           
           <div className="flex items-center gap-3.5">
@@ -742,11 +759,7 @@ export default function App() {
               onSelectProject={(id) => {
                 setSelectedProjectId(id);
                 const proj = projects.find(p => p.id === id);
-                if (proj && proj.chapters.length > 0) {
-                  setSelectedChapterId(proj.chapters[0].id);
-                } else {
-                  setSelectedChapterId(null);
-                }
+                setSelectedChapterId(proj ? pickResumeChapterId(proj) : null);
               }}
               activeChapterId={selectedChapterId}
               setActiveChapterId={setSelectedChapterId}
