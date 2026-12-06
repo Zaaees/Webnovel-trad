@@ -491,7 +491,7 @@ export default function BookReader({
   };
 
   const segmentClass = (active: boolean) =>
-    `flex-1 px-2 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+    `flex-1 px-2 min-h-12 lg:min-h-0 py-2 rounded-xl lg:rounded-lg text-base lg:text-xs font-bold transition cursor-pointer ${
       active
         ? "bg-amber-700 text-white shadow-sm"
         : "bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10"
@@ -502,20 +502,20 @@ export default function BookReader({
     <>
       <div className="fixed inset-0 z-40" onClick={() => setShowSettings(false)} />
       <div
-        className="absolute right-2 lg:right-0 top-full mt-2 z-50 w-72 max-w-[calc(100vw-2rem)] p-4 rounded-2xl border shadow-xl font-sans text-left flex flex-col gap-4 bg-white border-amber-100 text-stone-800 dark:bg-[#251e1a] dark:border-stone-700 dark:text-stone-200"
+        className="absolute right-2 lg:right-0 top-full mt-2 z-50 w-[22rem] lg:w-72 max-w-[calc(100vw-1rem)] p-4 rounded-2xl border shadow-xl font-sans text-left flex flex-col gap-4 bg-white border-amber-100 text-stone-800 dark:bg-[#251e1a] dark:border-stone-700 dark:text-stone-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div>
-          <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Taille du texte</div>
+          <div className="text-xs lg:text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Taille du texte</div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => changeFontSize(-2)} className={segmentClass(false)} title="Diminuer la taille">A−</button>
-            <span className="w-14 text-center text-xs font-mono font-bold">{settings.fontSize}px</span>
+            <span className="w-16 lg:w-14 text-center text-base lg:text-xs font-mono font-bold">{settings.fontSize}px</span>
             <button type="button" onClick={() => changeFontSize(2)} className={segmentClass(false)} title="Augmenter la taille">A+</button>
           </div>
         </div>
 
         <div>
-          <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Interligne</div>
+          <div className="text-xs lg:text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Interligne</div>
           <div className="flex gap-1.5">
             {LINE_HEIGHTS.map((opt) => (
               <button key={opt.value} type="button" onClick={() => updateSettings({ lineHeight: opt.value })} className={segmentClass(settings.lineHeight === opt.value)}>
@@ -526,7 +526,7 @@ export default function BookReader({
         </div>
 
         <div>
-          <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Lecture continue</div>
+          <div className="text-xs lg:text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Lecture continue</div>
           <div className="flex gap-1.5">
             {CONTINUOUS_OPTIONS.map((opt) => (
               <button key={opt.value} type="button" onClick={() => updateSettings({ continuous: opt.value })} className={segmentClass(settings.continuous === opt.value)}>
@@ -534,13 +534,13 @@ export default function BookReader({
               </button>
             ))}
           </div>
-          <p className="text-[10px] leading-snug opacity-60 mt-1.5">
+          <p className="text-sm lg:text-[10px] leading-snug opacity-60 mt-1.5">
             Affiche les chapitres suivants à la suite, pour que la lecture à voix haute les enchaîne.
           </p>
         </div>
 
         <div className="hidden lg:block">
-          <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Largeur de colonne</div>
+          <div className="text-xs lg:text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Largeur de colonne</div>
           <div className="flex gap-1.5">
             {MEASURES.map((opt) => (
               <button key={opt.value} type="button" onClick={() => updateSettings({ measure: opt.value })} className={segmentClass(settings.measure === opt.value)}>
@@ -551,16 +551,16 @@ export default function BookReader({
         </div>
 
         <div>
-          <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Thème</div>
+          <div className="text-xs lg:text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Thème</div>
           <div className="flex justify-between gap-1">
             {THEMES.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => chooseTheme(t.id)}
-                className="flex flex-col items-center gap-1 text-[10px] font-semibold cursor-pointer flex-1"
+                className="flex flex-col items-center gap-1 text-sm lg:text-[10px] font-semibold cursor-pointer flex-1"
               >
-                <span className={`w-8 h-8 rounded-full border border-stone-300 dark:border-stone-600 shadow-sm ${t.swatch} ${readerTheme === t.id ? "ring-2 ring-amber-600 ring-offset-2 ring-offset-white dark:ring-offset-[#251e1a]" : ""}`} />
+                <span className={`w-11 h-11 lg:w-8 lg:h-8 rounded-full border border-stone-300 dark:border-stone-600 shadow-sm ${t.swatch} ${readerTheme === t.id ? "ring-2 ring-amber-600 ring-offset-2 ring-offset-white dark:ring-offset-[#251e1a]" : ""}`} />
                 {t.label}
               </button>
             ))}
@@ -571,7 +571,7 @@ export default function BookReader({
           <button
             type="button"
             onClick={() => onToggleRead(currentChapter.id)}
-            className={`lg:hidden w-full py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
+            className={`lg:hidden w-full min-h-12 py-2.5 rounded-xl border text-base font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
               readChapterIds.includes(currentChapter.id)
                 ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-400"
                 : "bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/10"
@@ -606,7 +606,7 @@ export default function BookReader({
               onSelectProject(e.target.value);
               setActiveChapterId(null);
             }}
-            className={`w-full border rounded-xl px-3 py-2.5 text-xs font-semibold outline-none cursor-pointer transition ${
+            className={`w-full border rounded-xl px-3 min-h-12 lg:min-h-0 py-2.5 text-base lg:text-xs font-semibold outline-none cursor-pointer transition ${
               isDarkMode 
                 ? "bg-[#1d1916] border-stone-800 text-stone-200 focus:border-amber-600" 
                 : "bg-stone-50 border-amber-100 text-stone-800 focus:border-amber-700"
@@ -644,7 +644,7 @@ export default function BookReader({
               <button
                 type="button"
                 onClick={closeChaptersMobile}
-                className="lg:hidden px-3 py-2 rounded-xl bg-amber-700 text-white text-xs font-bold font-sans transition cursor-pointer hover:bg-amber-600 shadow-sm"
+                className="lg:hidden min-h-12 px-4 py-2 rounded-xl bg-amber-700 text-white text-base font-bold font-sans transition cursor-pointer hover:bg-amber-600 shadow-sm"
               >
                 Reprendre Ch. {currentChapter.number}
               </button>
@@ -668,14 +668,14 @@ export default function BookReader({
                     key={ch.id}
                     data-active-chapter={isActive ? "true" : undefined}
                     onClick={() => setActiveChapterId(ch.id)}
-                    className={`w-full text-left p-3 rounded-xl border text-xs font-sans transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                    className={`w-full text-left p-4 lg:p-3 rounded-xl border text-sm lg:text-xs font-sans transition-all flex items-center justify-between gap-2 cursor-pointer ${
                       isActive
                         ? "bg-amber-100/40 dark:bg-amber-900/20 border-amber-400 text-amber-900 dark:text-amber-400 font-bold shadow-sm"
                         : "bg-transparent border-transparent text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-[#1d1916] hover:text-stone-805"
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 text-[10px] opacity-70 tracking-wide font-medium">
+                      <div className="flex items-center gap-1.5 text-xs lg:text-[10px] opacity-70 tracking-wide font-medium">
                         <span>CHAPITRE {ch.number}</span>
                         {readChapterIds.includes(ch.id) && (
                           <span className="bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 border border-emerald-500/20 text-[8px] font-sans font-extrabold px-1 py-0.2 rounded leading-none shadow-sm">
@@ -683,7 +683,7 @@ export default function BookReader({
                           </span>
                         )}
                       </div>
-                      <div className="truncate font-serif text-[13px] mt-0.5">
+                      <div className="truncate font-serif text-base lg:text-[13px] mt-0.5">
                         {ch.title}
                       </div>
                     </div>
@@ -707,41 +707,41 @@ export default function BookReader({
           <div className={`rounded-none lg:rounded-3xl border-0 lg:border shadow-none lg:shadow-md flex flex-col lg:overflow-hidden min-h-[550px] transition-all bg-stone-50 ${getThemeClass()}`}>
             
             {/* MOBILE MINIMALIST HUD */}
-            <div aria-hidden="true" className={`flex lg:hidden sticky top-0 z-30 items-center justify-between px-4 py-2.5 border-b border-black/5 dark:border-white/5 font-sans select-none transition-transform duration-200 ${getThemeClass()} ${hudHidden && !showSettings ? "-translate-y-full" : ""}`}>
+            <div aria-hidden="true" className={`flex lg:hidden sticky top-0 z-30 items-center justify-between gap-2 px-3 py-2 border-b border-black/5 dark:border-white/5 font-sans select-none transition-transform duration-200 ${getThemeClass()} ${hudHidden && !showSettings ? "-translate-y-full" : ""}`}>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={openChaptersMobile}
-                  className="p-1.5 px-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xs font-bold flex items-center gap-1 transition active:scale-95 cursor-pointer hover:bg-stone-200 dark:hover:bg-stone-700 shadow-sm"
+                  className="h-12 px-3 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-base font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer hover:bg-stone-200 dark:hover:bg-stone-700 shadow-sm"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-amber-700 dark:text-amber-550" />
+                  <BookOpen className="w-5 h-5 text-amber-700 dark:text-amber-550" />
                   <span>Chapitres</span>
                 </button>
                 
                 <button
                   type="button"
                   onClick={() => setIsZenMode(!isZenMode)}
-                  className={`p-1.5 rounded-xl border transition flex items-center justify-center cursor-pointer shadow-sm ${
+                  className={`h-12 w-12 rounded-xl border transition flex items-center justify-center cursor-pointer shadow-sm ${
                     isZenMode
                       ? "bg-amber-700 border-amber-600 text-white font-bold"
                       : "bg-stone-50 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-205 dark:hover:bg-stone-700"
                   }`}
                   title={isZenMode ? "Quitter le mode lecture immersive" : "Activer le mode lecture immersive"}
                 >
-                  {isZenMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                  {isZenMode ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
                 </button>
 
                 <button
                     type="button"
                     onClick={() => setShowSettings(!showSettings)}
-                    className={`p-1.5 px-2.5 rounded-xl border transition flex items-center gap-1 cursor-pointer shadow-sm text-xs font-bold ${
+                    className={`h-12 px-3 rounded-xl border transition flex items-center gap-1.5 cursor-pointer shadow-sm text-base font-bold ${
                       showSettings
                         ? "bg-amber-700 border-amber-600 text-white"
                         : "bg-stone-50 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300"
                     }`}
                     title="Réglages de lecture"
                   >
-                    <Type className="w-3.5 h-3.5" />
+                    <Type className="w-5 h-5" />
                     <span>Aa</span>
                   </button>
               </div>
@@ -750,10 +750,10 @@ export default function BookReader({
               {showSettings && renderSettingsPanel()}
 
               <div className="text-right min-w-0">
-                <span className="text-[9px] opacity-60 font-bold uppercase tracking-wider block leading-none">
-                  Chapitre {currentChapter.number}
+                <span className="text-xs opacity-60 font-bold uppercase tracking-wider block leading-none">
+                  Ch. {currentChapter.number}
                 </span>
-                <span className="text-xs font-serif font-bold truncate max-w-[150px] block mt-0.5">
+                <span className="text-sm font-serif font-bold truncate block mt-1">
                   {currentChapter.title}
                 </span>
               </div>
@@ -916,17 +916,17 @@ export default function BookReader({
                     <button
                       type="button"
                       onClick={() => setActiveChapterId(prevChapter.id)}
-                      className="flex items-center gap-1.5 px-5 py-3 lg:px-4 lg:py-2 text-sm lg:text-xs bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 rounded-xl transition cursor-pointer active:scale-95 text-[#4a3525] dark:text-[#ded1be]"
+                      className="flex items-center gap-1.5 min-h-14 lg:min-h-0 px-6 py-3 lg:px-4 lg:py-2 text-lg lg:text-xs bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 rounded-xl transition cursor-pointer active:scale-95 text-[#4a3525] dark:text-[#ded1be]"
                       id="btn-prev-page-bottom"
                     >
-                      <ChevronLeft className="w-4 h-4" />
+                      <ChevronLeft className="w-5 h-5 lg:w-4 lg:h-4" />
                       <span>Ch. {prevChapter.number}</span>
                     </button>
                   ) : (
                     <div />
                   )}
 
-                  <span className="opacity-40 italic">
+                  <span className="opacity-40 italic text-sm lg:text-xs">
                     Ch {currentChapter.number} de {sortedChapters.length}
                   </span>
 
@@ -934,11 +934,11 @@ export default function BookReader({
                     <button
                       type="button"
                       onClick={() => setActiveChapterId(nextChapter.id)}
-                      className="flex items-center gap-1.5 px-5 py-3 lg:px-4 lg:py-2 text-sm lg:text-xs bg-amber-700 text-white hover:bg-amber-600 rounded-xl transition cursor-pointer active:scale-95 font-bold shadow-sm"
+                      className="flex items-center gap-1.5 min-h-14 lg:min-h-0 px-6 py-3 lg:px-4 lg:py-2 text-lg lg:text-xs bg-amber-700 text-white hover:bg-amber-600 rounded-xl transition cursor-pointer active:scale-95 font-bold shadow-sm"
                       id="btn-next-page-bottom"
                     >
                       <span>Ch. {nextChapter.number}</span>
-                      <ChevronRight className="w-4 h-4" />
+                      <ChevronRight className="w-5 h-5 lg:w-4 lg:h-4" />
                     </button>
                   ) : (
                     <div />
