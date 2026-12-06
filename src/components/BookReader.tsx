@@ -9,6 +9,7 @@ interface ReaderSettings {
   fontSize: number;
   lineHeight: number;
   measure: number; // max column width, in em of the text size
+  continuous: number; // following chapters shown after the current one, so Read Aloud reads them in a row
   version?: number;
 }
 
@@ -30,6 +31,13 @@ const MEASURES = [
   { label: "Large", value: 40 },
 ];
 
+// Edge's Read Aloud cannot be told to open the next page: chaining chapters means putting them on the same page
+const CONTINUOUS_OPTIONS = [
+  { label: "Non", value: 0 },
+  { label: "+3", value: 3 },
+  { label: "+5", value: 5 },
+];
+
 const THEMES: { id: ReaderTheme; label: string; swatch: string }[] = [
   { id: "parchment", label: "Parchemin", swatch: "bg-[#fcf8f2]" },
   { id: "sepia", label: "Sépia", swatch: "bg-[#f4edd8]" },
@@ -42,6 +50,7 @@ function loadReaderSettings(): ReaderSettings {
     fontSize: window.innerWidth < 1024 ? MOBILE_DEFAULT_FONT_SIZE : 21,
     lineHeight: 1.7,
     measure: 34,
+    continuous: 0,
     version: SETTINGS_VERSION,
   };
   try {
@@ -104,6 +113,7 @@ export default function BookReader({
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [hudHidden, setHudHidden] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
+  const [visibleChapterId, setVisibleChapterId] = useState<string | null>(null);
   const [showChaptersMobile, setShowChaptersMobile] = useState<boolean>(false);
   const [isZenMode, setIsZenMode] = useState<boolean>(() => {
     return localStorage.getItem("reader_zen_mode") === "true";
@@ -112,7 +122,6 @@ export default function BookReader({
   const [toastMessage, setToastMessage] = useState<string>("");
   const wakeLockRef = useRef<any>(null);
   const articleRef = useRef<HTMLElement>(null);
-  const chapterEndRef = useRef<HTMLDivElement>(null);
   const chapterListRef = useRef<HTMLDivElement>(null);
   const readChapterIdsRef = useRef<string[]>(readChapterIds);
   readChapterIdsRef.current = readChapterIds;
@@ -252,7 +261,7 @@ export default function BookReader({
         window.scrollTo({ top: 0, behavior: "instant" });
         const focusTimeout = setTimeout(() => {
           const container = scrollContainerRef.current;
-          const element = container?.querySelector(`[data-para-index="${index}"]`);
+          const element = container?.querySelector(`section[data-chapter-id="${activeChapterId}"] [data-para-index="${index}"]`);
           if (element) {
             element.scrollIntoView({ behavior: "auto", block: "center" });
             setToastMessage(`Lecture reprise au paragraphe ${index + 1}`);
@@ -287,29 +296,30 @@ export default function BookReader({
     }
   }, [showToast]);
 
-  // Mark the chapter as read once its end has actually been reached
+  // Mark each chapter on the page as read once its end has actually been reached
   useEffect(() => {
-    if (!activeChapterId || !chapterEndRef.current) return;
-    const chapterId = activeChapterId;
-    const endMarker = chapterEndRef.current;
+    if (!activeChapterId || !articleRef.current) return;
+    const article = articleRef.current;
     let observer: IntersectionObserver | null = null;
-    // Wait for the scroll reset / position restore before watching the end of the chapter
+    // Wait for the scroll reset / position restore before watching the ends of the chapters
     const startTimer = setTimeout(() => {
       observer = new IntersectionObserver((entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          if (!readChapterIdsRef.current.includes(chapterId)) {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const chapterId = (entry.target as HTMLElement).dataset.chapterEnd;
+          if (chapterId && !readChapterIdsRef.current.includes(chapterId)) {
             onToggleRead(chapterId);
           }
-          observer?.disconnect();
-        }
+          observer?.unobserve(entry.target);
+        });
       });
-      observer.observe(endMarker);
+      article.querySelectorAll("[data-chapter-end]").forEach((marker) => observer!.observe(marker));
     }, 600);
     return () => {
       clearTimeout(startTimer);
       observer?.disconnect();
     };
-  }, [activeChapterId, onToggleRead]);
+  }, [activeChapterId, settings.continuous, onToggleRead]);
 
   // Reading progress within the chapter (window scroll on mobile, inner column on desktop)
   useEffect(() => {
@@ -320,6 +330,14 @@ export default function BookReader({
       const scrollable = rect.height - window.innerHeight;
       const value = scrollable <= 0 ? 1 : Math.min(1, Math.max(0, -rect.top / scrollable));
       setProgress(value);
+      // In continuous reading, the chapter being read is the last one whose start has passed the upper third
+      let current: string | null = null;
+      el.querySelectorAll<HTMLElement>("section[data-chapter-id]").forEach((section) => {
+        if (current === null || section.getBoundingClientRect().top <= window.innerHeight / 3) {
+          current = section.dataset.chapterId || null;
+        }
+      });
+      setVisibleChapterId(current);
     };
     update();
     window.addEventListener("scroll", update, { passive: true, capture: true });
@@ -328,7 +346,7 @@ export default function BookReader({
       window.removeEventListener("scroll", update, { capture: true });
       window.removeEventListener("resize", update);
     };
-  }, [activeChapterId]);
+  }, [activeChapterId, settings.continuous]);
 
   // Mobile toolbar: hide while scrolling down through the text, show again when scrolling up
   useEffect(() => {
@@ -364,13 +382,28 @@ export default function BookReader({
 
   const activeChapter = sortedChapters.find((c) => c.id === activeChapterId);
 
-  // Remember the last chapter opened, so the next visit resumes here
+  // Pagination: the page shows the opened chapter, plus the following ones in continuous reading
+  const currentIndex = sortedChapters.findIndex((c) => c.id === activeChapterId);
+  const pageChapters = currentIndex >= 0 ? sortedChapters.slice(currentIndex, currentIndex + 1 + settings.continuous) : [];
+  const lastPageIndex = currentIndex + pageChapters.length - 1;
+  const prevChapter = currentIndex > 0 ? sortedChapters[currentIndex - 1] : null;
+  const nextChapter = currentIndex >= 0 && lastPageIndex < sortedChapters.length - 1 ? sortedChapters[lastPageIndex + 1] : null;
+  // The chapter being read right now (differs from the opened one once continuous reading moves on)
+  const currentChapter = pageChapters.find((c) => c.id === visibleChapterId) || activeChapter;
+
+  // Remember the chapter being read, so the next visit resumes here
   useEffect(() => {
-    if (activeChapter && selectedProjectId) {
+    if (currentChapter && selectedProjectId) {
       localStorage.setItem("reader_last_project", selectedProjectId);
-      localStorage.setItem(`reader_last_chapter_${selectedProjectId}`, activeChapter.id);
+      localStorage.setItem(`reader_last_chapter_${selectedProjectId}`, currentChapter.id);
+      // Keep the address in step too, so a reload resumes on the chapter being read
+      if (currentChapter.id !== activeChapterId && window.location.hash) {
+        const params = new URLSearchParams(window.location.hash.substring(1));
+        params.set("chapter", currentChapter.id);
+        window.history.replaceState(null, "", `#${params.toString()}`);
+      }
     }
-  }, [activeChapter?.id, selectedProjectId]);
+  }, [currentChapter?.id, selectedProjectId]);
 
   // Keep the current chapter visible in the chapter list (483 chapters is a long scroll)
   useEffect(() => {
@@ -380,12 +413,7 @@ export default function BookReader({
     if (el) {
       list.scrollTop = el.offsetTop - list.clientHeight / 2 + el.clientHeight / 2;
     }
-  }, [activeChapterId, showChaptersMobile, selectedProjectId, sortedChapters.length]);
-
-  // Pagination index calculation
-  const currentIndex = sortedChapters.findIndex((c) => c.id === activeChapterId);
-  const prevChapter = currentIndex > 0 ? sortedChapters[currentIndex - 1] : null;
-  const nextChapter = currentIndex < sortedChapters.length - 1 ? sortedChapters[currentIndex + 1] : null;
+  }, [currentChapter?.id, showChaptersMobile, selectedProjectId, sortedChapters.length]);
 
   // Keyboard: ← / → for previous / next chapter
   useEffect(() => {
@@ -419,12 +447,10 @@ export default function BookReader({
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
           const indexAttr = entry.target.getAttribute("data-para-index");
-          if (indexAttr !== null) {
+          const chapterId = entry.target.closest<HTMLElement>("section[data-chapter-id]")?.dataset.chapterId;
+          if (indexAttr !== null && chapterId) {
             const index = parseInt(indexAttr, 10);
-            localStorage.setItem(
-              `reader_progress_${selectedProjectId}_${activeChapterId}`,
-              index.toString()
-            );
+            localStorage.setItem(`reader_progress_${selectedProjectId}_${chapterId}`, index.toString());
           }
         }
       });
@@ -435,7 +461,7 @@ export default function BookReader({
     return () => {
       observer.disconnect();
     };
-  }, [activeChapterId, selectedProjectId, activeChapter?.translatedText]);
+  }, [activeChapterId, selectedProjectId, activeChapter?.translatedText, settings.continuous]);
 
   const getThemeClass = () => {
     switch (readerTheme) {
@@ -499,6 +525,20 @@ export default function BookReader({
           </div>
         </div>
 
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Lecture continue</div>
+          <div className="flex gap-1.5">
+            {CONTINUOUS_OPTIONS.map((opt) => (
+              <button key={opt.value} type="button" onClick={() => updateSettings({ continuous: opt.value })} className={segmentClass(settings.continuous === opt.value)}>
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug opacity-60 mt-1.5">
+            Affiche les chapitres suivants à la suite, pour que la lecture à voix haute les enchaîne.
+          </p>
+        </div>
+
         <div className="hidden lg:block">
           <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Largeur de colonne</div>
           <div className="flex gap-1.5">
@@ -527,18 +567,18 @@ export default function BookReader({
           </div>
         </div>
 
-        {activeChapter && (
+        {currentChapter && (
           <button
             type="button"
-            onClick={() => onToggleRead(activeChapter.id)}
+            onClick={() => onToggleRead(currentChapter.id)}
             className={`lg:hidden w-full py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              readChapterIds.includes(activeChapter.id)
+              readChapterIds.includes(currentChapter.id)
                 ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-400"
                 : "bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/10"
             }`}
           >
             <Check className="w-3.5 h-3.5" />
-            {readChapterIds.includes(activeChapter.id) ? "Chapitre lu (annuler)" : "Marquer comme lu"}
+            {readChapterIds.includes(currentChapter.id) ? "Chapitre lu (annuler)" : "Marquer comme lu"}
           </button>
         )}
       </div>
@@ -549,7 +589,7 @@ export default function BookReader({
     <div id="book-reader-container" className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-stretch">
       
       {/* LEFT COLUMN: NOVEL & CHAPTER PICKER */}
-      <div aria-hidden="true" className={`${showChaptersMobile || !activeChapter ? "flex" : "hidden lg:flex"} lg:col-span-1 flex-col gap-4`}>
+      <div aria-hidden="true" className={`${showChaptersMobile || !currentChapter ? "flex" : "hidden lg:flex"} lg:col-span-1 flex-col gap-4`}>
         
         {/* Project Selection in Book Mode */}
         <div className={`p-5 rounded-2xl border ${isDarkMode ? "bg-[#251e1a] border-stone-850 text-stone-200" : "bg-white border-amber-100 shadow-sm text-stone-900"} flex flex-col gap-3 transition-colors`}>
@@ -600,13 +640,13 @@ export default function BookReader({
                 {sortedChapters.length} Traduit(s)
               </span>
             </div>
-            {activeChapter && (
+            {currentChapter && (
               <button
                 type="button"
                 onClick={closeChaptersMobile}
                 className="lg:hidden px-3 py-2 rounded-xl bg-amber-700 text-white text-xs font-bold font-sans transition cursor-pointer hover:bg-amber-600 shadow-sm"
               >
-                Reprendre Ch. {activeChapter.number}
+                Reprendre Ch. {currentChapter.number}
               </button>
             )}
           </div>
@@ -622,7 +662,7 @@ export default function BookReader({
               </div>
             ) : (
               sortedChapters.map((ch) => {
-                const isActive = ch.id === activeChapterId;
+                const isActive = ch.id === currentChapter?.id;
                 return (
                   <button
                     key={ch.id}
@@ -663,7 +703,7 @@ export default function BookReader({
       <div className={`${!showChaptersMobile && activeChapter ? "flex" : "hidden lg:flex"} lg:col-span-3 flex flex-col gap-4`}>
         
         {/* Book Sheet Container */}
-        {activeChapter ? (
+        {activeChapter && currentChapter ? (
           <div className={`rounded-none lg:rounded-3xl border-0 lg:border shadow-none lg:shadow-md flex flex-col lg:overflow-hidden min-h-[550px] transition-all bg-stone-50 ${getThemeClass()}`}>
             
             {/* MOBILE MINIMALIST HUD */}
@@ -711,10 +751,10 @@ export default function BookReader({
 
               <div className="text-right min-w-0">
                 <span className="text-[9px] opacity-60 font-bold uppercase tracking-wider block leading-none">
-                  Chapitre {activeChapter.number}
+                  Chapitre {currentChapter.number}
                 </span>
                 <span className="text-xs font-serif font-bold truncate max-w-[150px] block mt-0.5">
-                  {activeChapter.title}
+                  {currentChapter.title}
                 </span>
               </div>
             </div>
@@ -723,12 +763,12 @@ export default function BookReader({
             <div aria-hidden="true" className="hidden lg:flex flex-row items-center justify-between gap-3 px-6 py-4 border-b border-black/5 dark:border-white/5 bg-black/2">
               <div className="flex flex-col justify-center min-w-0">
                 <div className="flex items-center gap-1.5 opacity-60 font-sans text-[10px] font-bold tracking-widest uppercase">
-                  <span>Chapitre {activeChapter.number}</span>
+                  <span>Chapitre {currentChapter.number}</span>
                   <span>•</span>
                   <span className="truncate max-w-[120px]">{activeProject.name}</span>
                 </div>
                 <h2 className="font-bold text-sm md:text-base truncate max-w-sm font-serif tracking-tight">
-                  {activeChapter.title}
+                  {currentChapter.title}
                 </h2>
               </div>
 
@@ -738,17 +778,17 @@ export default function BookReader({
                 {/* Lu / Non Lu Toggle Button */}
                 <button
                   type="button"
-                  onClick={() => onToggleRead(activeChapter.id)}
+                  onClick={() => onToggleRead(currentChapter.id)}
                   className={`px-3 py-1.5 rounded-xl border text-[11px] font-sans font-bold tracking-tight transition flex items-center gap-1.5 cursor-pointer shadow-sm ${
-                    readChapterIds.includes(activeChapter.id)
+                    readChapterIds.includes(currentChapter.id)
                       ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-400 font-extrabold"
                       : "bg-stone-100/50 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-600 dark:text-stone-300"
                   }`}
-                  title={readChapterIds.includes(activeChapter.id) ? "Marquer ce chapitre comme non lu" : "Marquer ce chapitre comme lu"}
+                  title={readChapterIds.includes(currentChapter.id) ? "Marquer ce chapitre comme non lu" : "Marquer ce chapitre comme lu"}
                   id="btn-manual-toggle-read"
                 >
-                  <Check className={`w-3.5 h-3.5 ${readChapterIds.includes(activeChapter.id) ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-stone-400"}`} />
-                  <span>{readChapterIds.includes(activeChapter.id) ? "Chapitre Lu" : "Marquer comme Lu"}</span>
+                  <Check className={`w-3.5 h-3.5 ${readChapterIds.includes(currentChapter.id) ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-stone-400"}`} />
+                  <span>{readChapterIds.includes(currentChapter.id) ? "Chapitre Lu" : "Marquer comme Lu"}</span>
                 </button>
 
                 {/* Copier le lien bookmarkable */}
@@ -758,7 +798,7 @@ export default function BookReader({
                     const hashObj = new URLSearchParams();
                     hashObj.set("tab", "lecture");
                     hashObj.set("project", selectedProjectId);
-                    hashObj.set("chapter", activeChapter.id);
+                    hashObj.set("chapter", currentChapter.id);
                     const directUrl = `${window.location.origin}${window.location.pathname}#${hashObj.toString()}`;
                     navigator.clipboard.writeText(directUrl);
                     alert("Lien direct copié ! Vous pouvez l'enregistrer dans vos favoris de navigateur.");
@@ -816,47 +856,59 @@ export default function BookReader({
                 style={{ fontSize: `${settings.fontSize}px`, maxWidth: `${settings.measure}em` }}
               >
                 
-                {/* Wrap Title and Narrative text in an <article> element for Read Aloud */}
-                <article ref={articleRef} lang="fr" className="flex-1 flex flex-col justify-between">
-                  {/* Elegant Title Header inside the page */}
-                  <div className="text-center pb-6 lg:pb-8 border-b border-black/5 dark:border-white/5 mb-6 lg:mb-8">
-                    <div aria-hidden="true" className="text-[11px] font-sans font-bold tracking-widest text-amber-800 dark:text-amber-550 uppercase">
-                      CHAPITRE {activeChapter.number}
-                    </div>
-                    <h1 
-                      ref={titleRef}
-                      tabIndex={-1}
-                      className="font-serif font-bold text-xl sm:text-2xl mt-1 tracking-tight outline-none"
-                    >
-                      {activeChapter.title}
-                    </h1>
-                  </div>
+                {/* Title and narrative text of every chapter on the page live in one <article>, so Read Aloud
+                    reads them in a row; one <section> per chapter */}
+                <article ref={articleRef} lang="fr" className="flex-1 flex flex-col">
+                  {pageChapters.map((ch, chapterIndex) => {
+                    const TitleTag = chapterIndex === 0 ? "h1" : "h2";
+                    return (
+                      <section
+                        key={ch.id}
+                        data-chapter-id={ch.id}
+                        className={chapterIndex > 0 ? "mt-16 pt-10 border-t-2 border-black/10 dark:border-white/10" : ""}
+                      >
+                        {/* Elegant Title Header inside the page */}
+                        <div className="text-center pb-6 lg:pb-8 border-b border-black/5 dark:border-white/5 mb-6 lg:mb-8">
+                          <div aria-hidden="true" className="text-[11px] font-sans font-bold tracking-widest text-amber-800 dark:text-amber-550 uppercase">
+                            CHAPITRE {ch.number}
+                          </div>
+                          <TitleTag
+                            ref={chapterIndex === 0 ? titleRef : undefined}
+                            tabIndex={chapterIndex === 0 ? -1 : undefined}
+                            className="font-serif font-bold text-xl sm:text-2xl mt-1 tracking-tight outline-none"
+                          >
+                            {ch.title}
+                          </TitleTag>
+                        </div>
 
-                  {/* Plain Narrative text (Lora serif, exquisite spacing) */}
-                  <div
-                    style={{ lineHeight: settings.lineHeight }}
-                    className="text-left lg:text-justify hyphens-auto select-text focus:outline-none flex-1 font-serif selection:bg-amber-700/20 space-y-[0.85em]"
-                  >
-                    {activeChapter.translatedText
-                      ? activeChapter.translatedText.split(/\n+/).map((para, index) => {
-                          const trimmed = para.trim();
-                          if (!trimmed) return null;
-                          return (
-                            <p
-                              key={index}
-                              data-para-index={index}
-                              className="paragraph-item transition-all duration-200 hover:bg-amber-500/5 dark:hover:bg-amber-500/2 px-2 -mx-2 rounded-lg"
-                            >
-                              {frenchTypography(trimmed)}
-                            </p>
-                          );
-                        })
-                      : null}
-                  </div>
+                        {/* Plain Narrative text (Lora serif, exquisite spacing) */}
+                        <div
+                          style={{ lineHeight: settings.lineHeight }}
+                          className="text-left lg:text-justify hyphens-auto select-text focus:outline-none font-serif selection:bg-amber-700/20 space-y-[0.85em]"
+                        >
+                          {ch.translatedText
+                            ? ch.translatedText.split(/\n+/).map((para, index) => {
+                                const trimmed = para.trim();
+                                if (!trimmed) return null;
+                                return (
+                                  <p
+                                    key={index}
+                                    data-para-index={index}
+                                    className="paragraph-item transition-all duration-200 hover:bg-amber-500/5 dark:hover:bg-amber-500/2 px-2 -mx-2 rounded-lg"
+                                  >
+                                    {frenchTypography(trimmed)}
+                                  </p>
+                                );
+                              })
+                            : null}
+                        </div>
+
+                        {/* Reaching this marker marks the chapter as read */}
+                        <div data-chapter-end={ch.id} aria-hidden="true" className="h-px" />
+                      </section>
+                    );
+                  })}
                 </article>
-
-                {/* Reaching this marker marks the chapter as read */}
-                <div ref={chapterEndRef} aria-hidden="true" className="h-px" />
 
                 {/* Bottom Paginated Navigation UI */}
                 <div aria-hidden="true" className="flex items-center justify-between border-t border-black/5 dark:border-white/5 pt-10 mt-12 font-sans font-medium text-xs">
@@ -875,7 +927,7 @@ export default function BookReader({
                   )}
 
                   <span className="opacity-40 italic">
-                    Ch {activeChapter.number} de {sortedChapters.length}
+                    Ch {currentChapter.number} de {sortedChapters.length}
                   </span>
 
                   {nextChapter ? (
