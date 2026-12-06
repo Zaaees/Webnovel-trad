@@ -9,10 +9,14 @@ interface ReaderSettings {
   fontSize: number;
   lineHeight: number;
   measure: number; // max column width, in em of the text size
+  version?: number;
 }
 
 const MIN_FONT_SIZE = 14;
-const MAX_FONT_SIZE = 40;
+const MAX_FONT_SIZE = 60;
+// Same size as the original reader on phones: full-width text readable without zooming
+const MOBILE_DEFAULT_FONT_SIZE = 36;
+const SETTINGS_VERSION = 2;
 
 const LINE_HEIGHTS = [
   { label: "Serré", value: 1.5 },
@@ -35,13 +39,21 @@ const THEMES: { id: ReaderTheme; label: string; swatch: string }[] = [
 
 function loadReaderSettings(): ReaderSettings {
   const defaults: ReaderSettings = {
-    fontSize: window.innerWidth < 1024 ? 19 : 21,
+    fontSize: window.innerWidth < 1024 ? MOBILE_DEFAULT_FONT_SIZE : 21,
     lineHeight: 1.7,
     measure: 34,
+    version: SETTINGS_VERSION,
   };
   try {
     const stored = JSON.parse(localStorage.getItem("reader_settings") || "null");
-    if (stored && typeof stored === "object") return { ...defaults, ...stored };
+    if (stored && typeof stored === "object") {
+      // v1 used a 19 px default on phones, judged too small (zoom needed): drop that stored size once
+      if (stored.version !== SETTINGS_VERSION) {
+        if (window.innerWidth < 1024) delete stored.fontSize;
+        stored.version = SETTINGS_VERSION;
+      }
+      return { ...defaults, ...stored };
+    }
   } catch {
     // ignore corrupted settings
   }
@@ -470,9 +482,9 @@ export default function BookReader({
         <div>
           <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Taille du texte</div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => changeFontSize(-1)} className={segmentClass(false)} title="Diminuer la taille">A−</button>
+            <button type="button" onClick={() => changeFontSize(-2)} className={segmentClass(false)} title="Diminuer la taille">A−</button>
             <span className="w-14 text-center text-xs font-mono font-bold">{settings.fontSize}px</span>
-            <button type="button" onClick={() => changeFontSize(1)} className={segmentClass(false)} title="Augmenter la taille">A+</button>
+            <button type="button" onClick={() => changeFontSize(2)} className={segmentClass(false)} title="Augmenter la taille">A+</button>
           </div>
         </div>
 
@@ -798,7 +810,7 @@ export default function BookReader({
             </div>
 
             {/* Book Body Column wrapper */}
-            <div ref={scrollContainerRef} className="flex-1 lg:overflow-y-auto px-5 sm:px-8 lg:px-16 pt-6 lg:pt-10 pb-16 flex flex-col min-h-0">
+            <div ref={scrollContainerRef} className="flex-1 lg:overflow-y-auto px-2 lg:px-16 pt-6 lg:pt-10 pb-16 flex flex-col min-h-0">
               <div
                 className="mx-auto w-full flex-1 flex flex-col justify-between"
                 style={{ fontSize: `${settings.fontSize}px`, maxWidth: `${settings.measure}em` }}
