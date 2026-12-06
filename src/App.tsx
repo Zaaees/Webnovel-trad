@@ -629,7 +629,7 @@ export default function App() {
             {/* Dark mode button */}
             <button
               onClick={handleToggleDarkMode}
-              className="p-2.5 min-w-12 min-h-12 lg:min-w-0 lg:min-h-0 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-[#1d1916] hover:bg-stone-100 dark:hover:bg-[#251e1a] text-stone-605 dark:text-stone-300 transition-all cursor-pointer shadow-sm flex items-center justify-center"
+              className="p-2.5 min-w-16 min-h-16 lg:min-w-0 lg:min-h-0 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-[#1d1916] hover:bg-stone-100 dark:hover:bg-[#251e1a] text-stone-605 dark:text-stone-300 transition-all cursor-pointer shadow-sm flex items-center justify-center"
               title={isDarkMode ? "Passer en mode clair" : "Passer en mode nuit sombre"}
               id="btn-toggle-dark-mode"
             >
