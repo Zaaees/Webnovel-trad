@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, Type, Compass, Sparkles, Check, Maximize2, Minimize2 } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Type, Compass, Sparkles, Check, Maximize2, Minimize2, Pause, Play } from "lucide-react";
 import { WebnovelProject, Chapter } from "../types";
 
 type ReaderTheme = "parchment" | "sepia" | "paper" | "darkwood";
@@ -9,7 +9,8 @@ interface ReaderSettings {
   fontSize: number;
   lineHeight: number;
   measure: number; // max column width, in em of the text size
-  continuous: number; // following chapters shown after the current one, so Read Aloud reads them in a row
+  continuous: number; // legacy (+3 / +5), only read once to migrate to `infinite`
+  infinite: boolean; // following chapters keep being added below while reading, so Read Aloud reads them in a row
   version?: number;
 }
 
@@ -31,12 +32,9 @@ const MEASURES = [
   { label: "Large", value: 40 },
 ];
 
-// Edge's Read Aloud cannot be told to open the next page: chaining chapters means putting them on the same page
-const CONTINUOUS_OPTIONS = [
-  { label: "Non", value: 0 },
-  { label: "+3", value: 3 },
-  { label: "+5", value: 5 },
-];
+// Edge's Read Aloud cannot be told to open the next page: chaining chapters means putting them on the same page.
+// In infinite reading the page always keeps this many chapters ahead of the one being read.
+const INFINITE_AHEAD = 2;
 
 const THEMES: { id: ReaderTheme; label: string; swatch: string }[] = [
   { id: "parchment", label: "Parchemin", swatch: "bg-[#fcf8f2]" },
@@ -51,6 +49,7 @@ function loadReaderSettings(): ReaderSettings {
     lineHeight: 1.7,
     measure: 34,
     continuous: 0,
+    infinite: false,
     version: SETTINGS_VERSION,
   };
   try {
@@ -61,6 +60,8 @@ function loadReaderSettings(): ReaderSettings {
         if (window.innerWidth < 1024) delete stored.fontSize;
         stored.version = SETTINGS_VERSION;
       }
+      // The former +3 / +5 options become infinite reading
+      if (typeof stored.infinite !== "boolean") stored.infinite = stored.continuous > 0;
       return { ...defaults, ...stored };
     }
   } catch {
@@ -118,6 +119,10 @@ export default function BookReader({
   const [isZenMode, setIsZenMode] = useState<boolean>(() => {
     return localStorage.getItem("reader_zen_mode") === "true";
   });
+  // Infinite reading: chapters added after the opened one, and whether adding is paused
+  const [extraChapters, setExtraChapters] = useState<number>(0);
+  const [infinitePaused, setInfinitePaused] = useState<boolean>(false);
+  const pageChapterCount = settings.infinite ? extraChapters : 0;
   const [showToast, setShowToast] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string>("");
   const wakeLockRef = useRef<any>(null);
@@ -319,7 +324,7 @@ export default function BookReader({
       clearTimeout(startTimer);
       observer?.disconnect();
     };
-  }, [activeChapterId, settings.continuous, onToggleRead]);
+  }, [activeChapterId, pageChapterCount, onToggleRead]);
 
   // Reading progress within the chapter (window scroll on mobile, inner column on desktop)
   useEffect(() => {
@@ -346,7 +351,7 @@ export default function BookReader({
       window.removeEventListener("scroll", update, { capture: true });
       window.removeEventListener("resize", update);
     };
-  }, [activeChapterId, settings.continuous]);
+  }, [activeChapterId, pageChapterCount]);
 
   // Mobile toolbar: hide while scrolling down through the text, show again when scrolling up
   useEffect(() => {
@@ -384,12 +389,32 @@ export default function BookReader({
 
   // Pagination: the page shows the opened chapter, plus the following ones in continuous reading
   const currentIndex = sortedChapters.findIndex((c) => c.id === activeChapterId);
-  const pageChapters = currentIndex >= 0 ? sortedChapters.slice(currentIndex, currentIndex + 1 + settings.continuous) : [];
+  const pageChapters = currentIndex >= 0 ? sortedChapters.slice(currentIndex, currentIndex + 1 + pageChapterCount) : [];
   const lastPageIndex = currentIndex + pageChapters.length - 1;
   const prevChapter = currentIndex > 0 ? sortedChapters[currentIndex - 1] : null;
   const nextChapter = currentIndex >= 0 && lastPageIndex < sortedChapters.length - 1 ? sortedChapters[lastPageIndex + 1] : null;
   // The chapter being read right now (differs from the opened one once continuous reading moves on)
   const currentChapter = pageChapters.find((c) => c.id === visibleChapterId) || activeChapter;
+
+  // Infinite reading: opening a chapter (or switching the mode) starts again with a short page
+  useEffect(() => {
+    setExtraChapters(INFINITE_AHEAD);
+  }, [activeChapterId, selectedProjectId, settings.infinite]);
+
+  // ...then, while not paused, keep INFINITE_AHEAD chapters below the one being read (Read Aloud scrolls too)
+  const visibleIndexOnPage = Math.max(0, pageChapters.findIndex((c) => c.id === visibleChapterId));
+  useEffect(() => {
+    if (!settings.infinite || infinitePaused) return;
+    const wanted = visibleIndexOnPage + INFINITE_AHEAD;
+    if (wanted > extraChapters) setExtraChapters(wanted);
+  }, [settings.infinite, infinitePaused, visibleIndexOnPage, extraChapters]);
+
+  const toggleInfinitePause = () => {
+    const next = !infinitePaused;
+    setInfinitePaused(next);
+    setToastMessage(next ? "Chapitres suivants en pause" : "Chapitres suivants relancés");
+    setShowToast(true);
+  };
 
   // Remember the chapter being read, so the next visit resumes here
   useEffect(() => {
@@ -461,7 +486,7 @@ export default function BookReader({
     return () => {
       observer.disconnect();
     };
-  }, [activeChapterId, selectedProjectId, activeChapter?.translatedText, settings.continuous]);
+  }, [activeChapterId, selectedProjectId, activeChapter?.translatedText, pageChapterCount]);
 
   const getThemeClass = () => {
     switch (readerTheme) {
@@ -528,14 +553,22 @@ export default function BookReader({
         <div>
           <div className="text-sm lg:text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Lecture continue</div>
           <div className="flex gap-1.5">
-            {CONTINUOUS_OPTIONS.map((opt) => (
-              <button key={opt.value} type="button" onClick={() => updateSettings({ continuous: opt.value })} className={segmentClass(settings.continuous === opt.value)}>
-                {opt.label}
-              </button>
-            ))}
+            <button type="button" onClick={() => updateSettings({ infinite: false })} className={segmentClass(!settings.infinite)}>
+              Non
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                updateSettings({ infinite: true });
+                setInfinitePaused(false);
+              }}
+              className={segmentClass(settings.infinite)}
+            >
+              Infinie
+            </button>
           </div>
           <p className="text-base lg:text-[10px] leading-snug opacity-60 mt-1.5">
-            Affiche les chapitres suivants à la suite, pour que la lecture à voix haute les enchaîne.
+            Ajoute les chapitres suivants à la suite tant que tu lis, pour que la lecture à voix haute les enchaîne. Le bouton pause de la barre arrête l'ajout.
           </p>
         </div>
 
@@ -716,7 +749,8 @@ export default function BookReader({
                   className="h-16 px-4 rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-700 dark:text-stone-300 text-xl font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer hover:bg-stone-200 dark:hover:bg-stone-700 shadow-sm"
                 >
                   <BookOpen className="w-7 h-7 text-amber-700 dark:text-amber-550" />
-                  <span className="max-[400px]:hidden">Chapitres</span>
+                  {/* With the pause button there is no room left for the label */}
+                  <span className={settings.infinite ? "hidden" : "max-[400px]:hidden"}>Chapitres</span>
                 </button>
                 
                 <button
@@ -745,6 +779,21 @@ export default function BookReader({
                     <Type className="w-7 h-7" />
                     <span>Aa</span>
                   </button>
+
+                {settings.infinite && (
+                  <button
+                    type="button"
+                    onClick={toggleInfinitePause}
+                    className={`h-16 w-16 rounded-xl border transition flex items-center justify-center cursor-pointer shadow-sm ${
+                      infinitePaused
+                        ? "bg-amber-700 border-amber-600 text-white"
+                        : "bg-stone-50 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300"
+                    }`}
+                    title={infinitePaused ? "Reprendre l'ajout des chapitres suivants" : "Mettre en pause l'ajout des chapitres suivants"}
+                  >
+                    {infinitePaused ? <Play className="w-7 h-7" /> : <Pause className="w-7 h-7" />}
+                  </button>
+                )}
               </div>
 
               {/* The sticky toolbar is the positioning context of the panel */}
@@ -826,6 +875,22 @@ export default function BookReader({
                   </button>
                   {showSettings && renderSettingsPanel()}
                 </div>
+
+                {settings.infinite && (
+                  <button
+                    type="button"
+                    onClick={toggleInfinitePause}
+                    className={`px-3 py-1.5 rounded-xl border text-[11px] font-sans font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm ${
+                      infinitePaused
+                        ? "bg-amber-700 border-amber-600 text-white"
+                        : "bg-stone-100/50 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-150 dark:hover:bg-stone-700"
+                    }`}
+                    title={infinitePaused ? "Reprendre l'ajout des chapitres suivants" : "Mettre en pause l'ajout des chapitres suivants"}
+                  >
+                    {infinitePaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                    <span>{infinitePaused ? "Reprendre" : "Pause"}</span>
+                  </button>
+                )}
 
                 {/* Zen/Immersive Mode Toggle */}
                 <button
