@@ -1,0 +1,135 @@
+// Vérifie l'ordre et la cohérence des chapitres de chaque projet.
+// Usage : node scripts/check-chapters.js   (ou npm run check:chapters)
+// Code de sortie 1 si une anomalie non documentée est trouvée.
+//
+// Une anomalie acceptée (ex. la VO saute réellement un épisode) se documente
+// dans scripts/chapter-checks-allow.json : { "<project-id>": { "<numéro>": "raison" } }.
+import fs from 'fs';
+import path from 'path';
+
+const root = process.cwd();
+const DATA = path.join(root, 'data', 'projects.json');
+const PUBLIC = path.join(root, 'public', 'data', 'projects.json');
+const ALLOW = path.join(root, 'scripts', 'chapter-checks-allow.json');
+
+// Mentions typiques d'un chapitre publié hors de sa place par le traducteur de la VO.
+const OUT_OF_ORDER = /missing chapter|uploading missing|forgot(ten)? to (upload|post)|out of order|should have been (posted|uploaded)|skipped chapter|chapitre (oublié|manquant)/i;
+
+const errors = [];
+const allowed = [];
+const warnings = []; // signalés mais non bloquants (qualité de traduction, à vérifier à la main)
+
+const raw = fs.readFileSync(DATA, 'utf-8');
+if (fs.existsSync(PUBLIC) && fs.readFileSync(PUBLIC, 'utf-8') !== raw) {
+  errors.push('data/projects.json et public/data/projects.json ne sont pas identiques.');
+}
+const allow = fs.existsSync(ALLOW) ? JSON.parse(fs.readFileSync(ALLOW, 'utf-8')) : {};
+const projects = JSON.parse(raw);
+
+const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// "Chapitre 42 : Revirement (4)" -> { arc: "revirement", ep: 4 } ; sans "(n)" -> ep null
+function parseTitle(title) {
+  const t = title.replace(/^\s*chapitre\s+[\d.]+\s*[:\-–]?\s*/i, '');
+  const m = t.match(/^(.*?)\s*\((\d+)\)\s*$/);
+  return m ? { arc: norm(m[1]), ep: Number(m[2]) } : { arc: norm(t), ep: null };
+}
+
+// Deux noms d'arc sont « le même » s'ils partagent au moins la moitié de leurs mots
+// (tolère les variantes de traduction d'un même titre : « Recruter onze individus » / « Réunir onze personnes »).
+function similarArc(a, b) {
+  if (a === b) return true;
+  const wa = new Set(a.split(' ').filter(w => w.length > 2));
+  const wb = new Set(b.split(' ').filter(w => w.length > 2));
+  const common = [...wa].filter(w => wb.has(w)).length;
+  return common > 0 && common >= Math.min(wa.size, wb.size) / 2;
+}
+
+for (const p of projects) {
+  const chapters = p.chapters || [];
+  const report = (num, msg) => {
+    const reason = allow[p.id]?.[String(num)];
+    (reason ? allowed : errors).push(`[${p.name}] ch. ${num} : ${msg}${reason ? ` (accepté : ${reason})` : ''}`);
+  };
+
+  // Identifiants et numéros uniques
+  const seenId = new Set(), seenNum = new Set();
+  for (const c of chapters) {
+    if (seenId.has(c.id)) report(c.number, `identifiant en double (${c.id})`);
+    if (seenNum.has(c.number)) report(c.number, 'numéro en double');
+    seenId.add(c.id); seenNum.add(c.number);
+  }
+
+  // Le tableau doit être trié par numéro (ordre de lecture)
+  for (let i = 1; i < chapters.length; i++) {
+    if (chapters[i].number < chapters[i - 1].number) {
+      report(chapters[i].number, `le tableau n'est pas trié (après le ch. ${chapters[i - 1].number})`);
+      break;
+    }
+  }
+
+  const sorted = [...chapters].sort((a, b) => a.number - b.number);
+  let prev = null;
+  for (const c of sorted) {
+    // Le titre affiché doit porter le bon numéro
+    const m = c.title.match(/^\s*chapitre\s+([\d.]+)/i);
+    if (m && Number(m[1]) !== c.number) report(c.number, `le titre annonce le chapitre ${m[1]} (« ${c.title} »)`);
+
+    // Un chapitre déplacé doit dire d'où il vient
+    if (c.sourceNumber !== undefined && c.sourceNumber !== c.number && !c.orderNote) {
+      report(c.number, `numéro VO ${c.sourceNumber} différent sans orderNote`);
+    }
+
+    // Titre VO signalant un chapitre publié en retard / hors ordre
+    const src = [c.sourceTitle, (c.originalText || '').slice(0, 300)].filter(Boolean).join(' ');
+    if (OUT_OF_ORDER.test(src) && !c.orderNote) {
+      report(c.number, `la VO signale un chapitre publié hors ordre (« ${src.match(OUT_OF_ORDER)[0]} ») : trouver sa vraie place`);
+    }
+
+    // Continuité des épisodes d'arc : "Arc (n)" doit suivre "Arc (n-1)"
+    const cur = parseTitle(c.title);
+    if (cur.ep && cur.ep > 1) {
+      const sameArc = prev && similarArc(prev.arc, cur.arc);
+      const ok = prev && sameArc && (prev.ep === cur.ep - 1 || (cur.ep === 2 && prev.ep === null));
+      if (!ok) {
+        const before = prev ? `ch. ${prev.number} « ${prev.title} »` : 'aucun chapitre';
+        const why = prev && !sameArc && (prev.ep === cur.ep - 1)
+          ? "le numéro d'épisode suit mais le nom d'arc change : titre traduit de façon incohérente, ou chapitre mal placé"
+          : "épisode(s) d'arc manquant(s) ou chapitre mal placé";
+        report(c.number, `« ${c.title} » suit ${before} : ${why}`);
+      }
+    }
+    prev = { ...cur, number: c.number, title: c.title };
+  }
+
+  // Avertissements de contenu (non bloquants)
+  const ratios = sorted
+    .filter(c => c.status === 'done' && c.originalText && c.translatedText)
+    .map(c => c.translatedText.length / c.originalText.length)
+    .sort((a, b) => a - b);
+  const median = ratios.length ? ratios[Math.floor(ratios.length / 2)] : 0;
+  const head = t => norm((t || '').slice(0, 200)).slice(0, 80);
+  for (let i = 0; i < sorted.length; i++) {
+    const c = sorted[i], next = sorted[i + 1];
+    const warn = msg => { if (!allow[p.id]?.[String(c.number)]) warnings.push(`[${p.name}] ch. ${c.number} : ${msg}`); };
+    if (c.status === 'done' && c.originalText && c.translatedText && median) {
+      const r = c.translatedText.length / c.originalText.length;
+      if (r < 0.6 * median) warn(`traduction courte (ratio VF/VO ${r.toFixed(2)}, médiane du roman ${median.toFixed(2)}) : tronquée ou résumée ?`);
+    }
+    if (next && c.originalText && next.originalText && head(c.originalText) === head(next.originalText)) {
+      warn(`VO quasi identique au ch. ${next.number} (doublon de la source ?)`);
+    }
+    if (next && next.translatedText && c.translatedText) {
+      const nextStart = next.translatedText.slice(0, 120).trim();
+      if (nextStart.length > 60 && c.translatedText.includes(nextStart)) warn(`la VF contient déjà le début du ch. ${next.number}`);
+    }
+  }
+}
+
+for (const a of allowed) console.log('ok  ' + a);
+for (const w of warnings) console.log('ATT ' + w);
+for (const e of errors) console.log('ERR ' + e);
+if (errors.length) {
+  console.log(`\n${errors.length} anomalie(s). Corriger l'ordre (voir AGENTS.md, « Ordre des chapitres ») ou documenter une vraie exception dans scripts/chapter-checks-allow.json.`);
+  process.exit(1);
+}
+console.log(`\nOrdre des chapitres vérifié : aucune anomalie (${projects.reduce((n, p) => n + p.chapters.length, 0)} chapitres).`);

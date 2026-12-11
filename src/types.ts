@@ -22,6 +22,12 @@ export interface Chapter {
   error?: string;
   createdAt: string;
   translatedAt?: string;
+
+  // Ordre de lecture : `number` peut être décimal (41.1) pour placer un chapitre
+  // que la VO a publié en retard. Son numéro VO reste dans `sourceNumber`.
+  sourceNumber?: number;
+  sourceTitle?: string; // titre VO d'origine, jamais écrasé par la traduction
+  orderNote?: string;   // pourquoi le chapitre n'est pas à sa place VO
 }
 
 export interface WebnovelProject {
