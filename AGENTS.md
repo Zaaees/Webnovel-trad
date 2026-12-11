@@ -87,6 +87,7 @@ Exécutez ce pipeline pour chaque chapitre de manière extrêmement méticuleuse
 
 ### 4.1 Synchronisation et Push Automatique sur GitHub OBLIGATOIRE
 - Dès que la sauvegarde locale des fichiers JSON est terminée avec succès :
+  - Exécutez `npm run check:chapters` (vérification de l'ordre des chapitres, voir « Ordre des chapitres » ci-dessous). **S'il signale une anomalie, ne poussez pas** : corrigez l'ordre ou signalez-la à l'utilisateur.
   - Exécutez `git add data/projects.json public/data/projects.json`
   - Effectuez un commit Git avec un message descriptif (ex: `feat: translate chapters <ids> and update lore glossary`)
   - Exécutez `git push origin main` pour publier immédiatement et automatiquement les modifications sur le dépôt distant GitHub.
@@ -94,6 +95,16 @@ Exécutez ce pipeline pour chaque chapitre de manière extrêmement méticuleuse
 ### 5. Notification utilisateur
 - Confirmez à l'utilisateur en français que la traduction conjointe du/des chapitre(s) (en mentionnant leurs nouveaux titres polis en français ainsi que le taux de complétude 100%) a été effectuée avec succès, enregistrée sur le disque, et automatiquement poussée sur le dépôt GitHub.
 - Invitez-le à **rafraîchir** ou **cliquer sur le chapitre** dans l'application web pour voir immédiatement le résultat s'afficher côte à côte !
+
+### 6. Ordre des chapitres (OBLIGATOIRE, à chaque extraction et à chaque lot traduit)
+Le traducteur de la VO publie parfois un chapitre en retard. Exemple réel : dans Descent of the Demon God, les épisodes « Turn over (1) à (3) » avaient été oubliés après le chapitre 41 et ont été mis en ligne au chapitre 128 (« uploading missing chapters »). Traduits à leur numéro VO, ils sont restés plus de 80 chapitres trop loin.
+- **Continuité des arcs** : un titre « Arc (n) » doit suivre directement « Arc (n-1) ». Si « Revirement (4) » suit « Offre de recrutement (13) », il manque des épisodes : cherchez-les plus loin dans la VO avant de traduire.
+- **Mentions de la VO** : tout titre ou début de chapitre VO contenant « missing chapters », « uploading missing », « forgot to upload », « out of order »… signale un chapitre hors de sa place.
+- **Raccord des scènes** : la dernière scène d'un chapitre doit se raccorder au début du suivant. Un saut de scène inexpliqué est un signal d'alerte.
+- **Placement** : un chapitre publié en retard garde son `id` et son numéro VO dans `sourceNumber`, prend un `number` décimal qui le range à sa vraie place (ex. VO 128 → `41.1`, 129 → `41.2`), un titre « Chapitre 41.1 : … » et un `orderNote` expliquant le déplacement. Le tableau `chapters` reste trié par `number`. Ne renumérotez jamais les autres chapitres.
+- **Titre VO** : ne supprimez jamais `sourceTitle` (titre VO d'origine) lors de la traduction ; seul `title` est traduit.
+- **Vraie lacune de la VO** (épisode réellement sauté, texte continu) : gardez le numéro VO, ajoutez une note au chapitre et documentez l'exception dans `scripts/chapter-checks-allow.json` avec sa raison.
+- Lancez `npm run check:chapters` : il doit se terminer sans anomalie avant tout commit des données.
 
 ---
 

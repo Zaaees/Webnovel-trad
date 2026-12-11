@@ -120,7 +120,8 @@ async function run() {
   
   for (let chap = startChapter; chap <= endChapter; chap++) {
     // Check if chapter already exists
-    const exists = nanoProject.chapters.some(c => c.number === chap);
+    // Par numéro VO : un chapitre déplacé dans l'ordre de lecture garde son numéro VO dans sourceNumber.
+    const exists = nanoProject.chapters.some(c => (c.sourceNumber ?? c.number) === chap);
     if (exists) {
       console.log(`[Chapitre ${chap}] Déjà présent. Passé.`);
       continue;
@@ -132,6 +133,7 @@ async function run() {
         id: `ch-auto-${Date.now()}-${chap}`,
         number: chap,
         title: title,
+        sourceTitle: title, // titre VO d'origine, à ne jamais écraser
         originalText: text,
         sourceLang: "EN",
         targetLang: "FR",

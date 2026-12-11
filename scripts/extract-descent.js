@@ -106,7 +106,8 @@ async function run() {
   let successCount = 0;
 
   for (let chap = startChapter; chap <= endChapter; chap++) {
-    const exists = dgProject.chapters.some(c => c.number === chap);
+    // Par identifiant / numéro VO : un chapitre déplacé (ex. VO 128 rangé en 41.1) ne doit pas être réimporté.
+    const exists = dgProject.chapters.some(c => c.id === `dg-ch-${chap}` || (c.sourceNumber ?? c.number) === chap);
     if (exists) {
       console.log(`[Chapitre ${chap}] Déjà extrait. Ignoré.`);
       continue;
@@ -118,6 +119,7 @@ async function run() {
         id: `dg-ch-${chap}`,
         number: chap,
         title: title,
+        sourceTitle: title, // titre VO d'origine, à ne jamais écraser (sert à repérer les chapitres publiés hors ordre)
         originalText: text,
         sourceLang: 'EN',
         targetLang: 'FR',
