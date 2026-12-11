@@ -6,7 +6,7 @@ L'utilisateur peut interagir avec vous de deux manières dans ce chat : la tradu
 ### Syntaxe : 
 - `/translate <id-chapitre>` (ex: `/translate lotm-ch1`)
 - `/translate <id1>,<id2>` (ex: `/translate lotm-ch1,lotm-ch2`)
-- `/translate <count> <project-id-or-name>` (ex: `/translate 100 nanomachine` ou `/translate 50 project-1781606958974`)
+- `/translate <count> <project-id-or-name>` (ex: `/translate 10 descent-of-the-demon-god`)
 - `/translate all` (ou `/translate all <project-id>`)
 
 Vous devez suivre scrupuleusement la procédure ci-dessous :
@@ -16,7 +16,7 @@ Vous devez suivre scrupuleusement la procédure ci-dessous :
 
 ### 2. Analyse des cibles
 - Identifiez quel(s) chapitre(s) traduire :
-  - S'il s'agit d'un nombre et d'un projet (ex: `/translate 100 nanomachine`), identifiez le projet correspondant par son `id` ou son `name`. Sélectionnez les **`count` (ex. 100) prochains chapitres non traduits** (statut `"pending"` ou `"failed"`), triés dans l'**ordre exact de leur apparition dans le roman** (chapitre N, N+1, N+2...).
+  - S'il s'agit d'un nombre et d'un projet (ex: `/translate 10 descent-of-the-demon-god`), identifiez le projet correspondant par son `id` ou son `name`. Sélectionnez les **`count` (ex. 10) prochains chapitres non traduits** (statut `"pending"` ou `"failed"`), triés dans l'**ordre exact de leur apparition dans le roman** (chapitre N, N+1, N+2...).
   - S'il s'agit d'une liste séparée par des virgules (ex: `/translate lotm-ch1,lotm-ch2`), extrayez tous les chapitres correspondants.
   - S'il s'agit de `all`, sélectionnez TOUS les chapitres dont le statut est `"pending"` ou `"failed"` dans le projet ciblé (ou actif).
   - S'il y a un ID unique, sélectionnez-le.
