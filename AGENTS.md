@@ -104,6 +104,7 @@ Le traducteur de la VO publie parfois un chapitre en retard. Exemple réel : dan
 - **Placement** : un chapitre publié en retard garde son `id` et son numéro VO dans `sourceNumber`, prend un `number` décimal qui le range à sa vraie place (ex. VO 128 → `41.1`, 129 → `41.2`), un titre « Chapitre 41.1 : … » et un `orderNote` expliquant le déplacement. Le tableau `chapters` reste trié par `number`. Ne renumérotez jamais les autres chapitres.
 - **Titre VO** : ne supprimez jamais `sourceTitle` (titre VO d'origine) lors de la traduction ; seul `title` est traduit.
 - **Vraie lacune de la VO** (épisode réellement sauté, texte continu) : gardez le numéro VO, ajoutez une note au chapitre et documentez l'exception dans `scripts/chapter-checks-allow.json` avec sa raison.
+- **Épisode absent de la source mais trouvé ailleurs** : s'il n'est pas possible d'en importer le texte, insérez un chapitre de résumé à sa place (`number` décimal, ex. `158.1`), avec `sourceNumber` = numéro de l'épisode, `sourceTitle`, un `orderNote` et un `translatedText` qui commence par « [Résumé] » et indique où lire le texte complet. Exemples : DG 158.1 et 163.1.
 - Lancez `npm run check:chapters` : il doit se terminer sans anomalie (lignes `ERR`) avant tout commit des données. Les lignes `ATT` (traduction anormalement courte, VO en doublon, VF qui déborde sur le chapitre suivant) ne bloquent pas mais doivent être vérifiées pour tout chapitre que vous venez de traduire.
 
 ---
