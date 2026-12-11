@@ -17,6 +17,7 @@ const OUT_OF_ORDER = /missing chapter|uploading missing|forgot(ten)? to (upload|
 
 const errors = [];
 const allowed = [];
+const warnings = []; // signalés mais non bloquants (qualité de traduction, à vérifier à la main)
 
 const raw = fs.readFileSync(DATA, 'utf-8');
 if (fs.existsSync(PUBLIC) && fs.readFileSync(PUBLIC, 'utf-8') !== raw) {
@@ -99,9 +100,33 @@ for (const p of projects) {
     }
     prev = { ...cur, number: c.number, title: c.title };
   }
+
+  // Avertissements de contenu (non bloquants)
+  const ratios = sorted
+    .filter(c => c.status === 'done' && c.originalText && c.translatedText)
+    .map(c => c.translatedText.length / c.originalText.length)
+    .sort((a, b) => a - b);
+  const median = ratios.length ? ratios[Math.floor(ratios.length / 2)] : 0;
+  const head = t => norm((t || '').slice(0, 200)).slice(0, 80);
+  for (let i = 0; i < sorted.length; i++) {
+    const c = sorted[i], next = sorted[i + 1];
+    const warn = msg => { if (!allow[p.id]?.[String(c.number)]) warnings.push(`[${p.name}] ch. ${c.number} : ${msg}`); };
+    if (c.status === 'done' && c.originalText && c.translatedText && median) {
+      const r = c.translatedText.length / c.originalText.length;
+      if (r < 0.6 * median) warn(`traduction courte (ratio VF/VO ${r.toFixed(2)}, médiane du roman ${median.toFixed(2)}) : tronquée ou résumée ?`);
+    }
+    if (next && c.originalText && next.originalText && head(c.originalText) === head(next.originalText)) {
+      warn(`VO quasi identique au ch. ${next.number} (doublon de la source ?)`);
+    }
+    if (next && next.translatedText && c.translatedText) {
+      const nextStart = next.translatedText.slice(0, 120).trim();
+      if (nextStart.length > 60 && c.translatedText.includes(nextStart)) warn(`la VF contient déjà le début du ch. ${next.number}`);
+    }
+  }
 }
 
 for (const a of allowed) console.log('ok  ' + a);
+for (const w of warnings) console.log('ATT ' + w);
 for (const e of errors) console.log('ERR ' + e);
 if (errors.length) {
   console.log(`\n${errors.length} anomalie(s). Corriger l'ordre (voir AGENTS.md, « Ordre des chapitres ») ou documenter une vraie exception dans scripts/chapter-checks-allow.json.`);
