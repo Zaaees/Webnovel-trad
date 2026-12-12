@@ -430,6 +430,32 @@ export default function BookReader({
     }
   }, [currentChapter?.id, selectedProjectId]);
 
+  // Coming back to the reader after a break: if reading had moved on to a later chapter of the page,
+  // reopen the page from that chapter: the chapters already read above it go away, so Read Aloud started again from the top of the page begins with the chapter in progress.
+  // A reload already does this (the last chapter read is remembered); this covers a tab left open in the background.
+  const currentChapterIdRef = useRef<string | null>(null);
+  currentChapterIdRef.current = currentChapter?.id ?? null;
+  const activeChapterIdRef = useRef<string | null>(activeChapterId);
+  activeChapterIdRef.current = activeChapterId;
+  useEffect(() => {
+    const BREAK_MS = 60 * 1000;
+    let hiddenAt: number | null = document.hidden ? Date.now() : null;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        return;
+      }
+      const wasAwayLongEnough = hiddenAt !== null && Date.now() - hiddenAt >= BREAK_MS;
+      hiddenAt = null;
+      const readingId = currentChapterIdRef.current;
+      if (wasAwayLongEnough && readingId && readingId !== activeChapterIdRef.current) {
+        setActiveChapterId(readingId);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [setActiveChapterId]);
+
   // Keep the current chapter visible in the chapter list (483 chapters is a long scroll)
   useEffect(() => {
     const list = chapterListRef.current;
