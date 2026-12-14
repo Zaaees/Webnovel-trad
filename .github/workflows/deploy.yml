@@ -38,6 +38,9 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci
+      - name: Vérifier l'ordre des chapitres
+        # Bloque la mise en ligne si deux chapitres semblent inversés, manquants ou mal numérotés.
+        run: npm run check:chapters
       - name: Build
         run: npm run build
       - name: Upload artifact
