@@ -1,0 +1,19 @@
+# Vérifie l'ordre des chapitres sur chaque pull request (le déploiement le revérifie sur main).
+name: Ordre des chapitres
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Vérifier l'ordre des chapitres
+        run: node scripts/check-chapters.js

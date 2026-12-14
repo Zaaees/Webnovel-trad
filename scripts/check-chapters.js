@@ -4,8 +4,13 @@
 //
 // Une anomalie acceptée (ex. la VO saute réellement un épisode) se documente
 // dans scripts/chapter-checks-allow.json : { "<project-id>": { "<numéro>": "raison" } }.
+// Un raccord suspect vérifié à la main se documente avec la clé "raccord <n>-<m>".
+//
+// Chapitres créés à partir de RACCORD_SINCE : une fois traduits (status "done"), ils doivent
+// porter un champ "raccord" (une phrase : comment leur début enchaîne sur la fin du précédent).
 import fs from 'fs';
 import path from 'path';
+import { continuityScores, SWAP_THRESHOLD } from './chapter-continuity.js';
 
 const root = process.cwd();
 const DATA = path.join(root, 'data', 'projects.json');
@@ -15,6 +20,7 @@ const ALLOW = path.join(root, 'scripts', 'chapter-checks-allow.json');
 // Mentions typiques d'un chapitre publié hors de sa place par le traducteur de la VO.
 const OUT_OF_ORDER = /missing chapter|uploading missing|forgot(ten)? to (upload|post)|out of order|should have been (posted|uploaded)|skipped chapter|chapitre (oublié|manquant)/i;
 
+const RACCORD_SINCE = '2026-12-14';
 const errors = [];
 const allowed = [];
 const warnings = []; // signalés mais non bloquants (qualité de traduction, à vérifier à la main)
@@ -99,6 +105,23 @@ for (const p of projects) {
       }
     }
     prev = { ...cur, number: c.number, title: c.title };
+  }
+
+  // Raccord des scènes : deux chapitres voisins qui se raccordent mieux dans l'ordre inverse
+  // sont probablement inversés (cas réel : DG 49/50, publiés inversés par la VO).
+  for (const { first, second, score } of continuityScores(sorted)) {
+    if (score < SWAP_THRESHOLD) continue;
+    const key = `raccord ${first.number}-${second.number}`;
+    const reason = allow[p.id]?.[key];
+    const msg = `[${p.name}] ch. ${first.number} et ${second.number} : la fin et le début des chapitres voisins se raccordent mieux dans l'ordre inverse (score ${score.toFixed(2)}, seuil ${SWAP_THRESHOLD}). Relire la fin et le début des chapitres autour : sont-ils inversés ?`;
+    (reason ? allowed : errors).push(reason ? `${msg} (vérifié : ${reason})` : `${msg} Si l'ordre est bon, l'indiquer dans scripts/chapter-checks-allow.json (clé « ${key} »).`);
+  }
+
+  // Raccord vérifié par le traducteur pour chaque nouveau chapitre traduit
+  for (const c of sorted) {
+    if (c.status === 'done' && (c.createdAt || '') >= RACCORD_SINCE && !(c.raccord || '').trim()) {
+      report(c.number, 'champ « raccord » absent : décrire en une phrase comment le début de ce chapitre enchaîne sur la fin du précédent (AGENTS.md, « Ordre des chapitres »)');
+    }
   }
 
   // Avertissements de contenu (non bloquants)

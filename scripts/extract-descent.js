@@ -146,6 +146,18 @@ async function run() {
   }
 
   console.log(`\n=== Terminé ! ${successCount} chapitres extraits et sauvegardés. ===`);
+
+  // Vérifie tout de suite l'ordre des chapitres (arcs, raccords de scènes, chapitres inversés)
+  // avant toute traduction : une inversion de la VO se corrige avant de traduire, pas après.
+  if (successCount > 0) {
+    console.log('\n=== Vérification de l\'ordre des chapitres (npm run check:chapters) ===');
+    try {
+      execSync('node scripts/check-chapters.js', { stdio: 'inherit' });
+    } catch {
+      console.error('\n!!! Anomalie d\'ordre détectée : la corriger AVANT de traduire ces chapitres (AGENTS.md, « Ordre des chapitres »).');
+      process.exitCode = 1;
+    }
+  }
 }
 
 run();
