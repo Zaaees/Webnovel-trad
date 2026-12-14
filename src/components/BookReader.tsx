@@ -81,6 +81,65 @@ function frenchTypography(text: string): string {
     .replace(/^([—–]) /, "$1\u00A0");
 }
 
+// One chapter of the page. Memoized: scrolling (by hand or by Read Aloud) re-renders the reader on every
+// scroll event, and without this every chapter already on the page would be rebuilt each time, a cost that
+// grows with each chapter added in continuous reading.
+interface ChapterSectionProps {
+  chapter: Chapter;
+  isFirst: boolean;
+  lineHeight: number;
+  titleRef: React.RefObject<HTMLHeadingElement | null>;
+}
+
+const ChapterSection = React.memo(function ChapterSection({ chapter: ch, isFirst, lineHeight, titleRef }: ChapterSectionProps) {
+  const TitleTag = isFirst ? "h1" : "h2";
+  return (
+    <section
+      data-chapter-id={ch.id}
+      className={!isFirst ? "mt-16 pt-10 border-t-2 border-black/10 dark:border-white/10" : ""}
+    >
+      {/* Elegant Title Header inside the page */}
+      <div className="text-center pb-6 lg:pb-8 border-b border-black/5 dark:border-white/5 mb-6 lg:mb-8">
+        <div aria-hidden="true" className="text-[11px] font-sans font-bold tracking-widest text-amber-800 dark:text-amber-550 uppercase">
+          CHAPITRE {ch.number}
+        </div>
+        <TitleTag
+          ref={isFirst ? titleRef : undefined}
+          tabIndex={isFirst ? -1 : undefined}
+          className="font-serif font-bold text-xl sm:text-2xl mt-1 tracking-tight outline-none"
+        >
+          {ch.title}
+        </TitleTag>
+      </div>
+
+      {/* Plain Narrative text (Lora serif, exquisite spacing) */}
+      <div
+        style={{ lineHeight }}
+        className="text-left lg:text-justify hyphens-auto select-text focus:outline-none font-serif selection:bg-amber-700/20 space-y-[0.85em]"
+      >
+        {ch.translatedText
+          ? ch.translatedText.split(/\n+/).map((para, index) => {
+              const trimmed = para.trim();
+              if (!trimmed) return null;
+              return (
+                <p
+                  key={index}
+                  data-para-index={index}
+                  className="paragraph-item transition-all duration-200 hover:bg-amber-500/5 dark:hover:bg-amber-500/2 px-2 -mx-2 rounded-lg"
+                >
+                  {frenchTypography(trimmed)}
+                </p>
+              );
+            })
+          : null}
+      </div>
+
+      {/* Reaching this marker marks the chapter as read */}
+      <div data-chapter-end={ch.id} aria-hidden="true" className="h-px" />
+    </section>
+  );
+});
+
 interface BookReaderProps {
   projects: WebnovelProject[];
   selectedProjectId: string;
@@ -344,12 +403,22 @@ export default function BookReader({
       });
       setVisibleChapterId(current);
     };
+    // At most once per frame: Read Aloud scrolls often, and each update measures every chapter of the page
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        update();
+      });
+    };
     update();
-    window.addEventListener("scroll", update, { passive: true, capture: true });
-    window.addEventListener("resize", update);
+    window.addEventListener("scroll", schedule, { passive: true, capture: true });
+    window.addEventListener("resize", schedule);
     return () => {
-      window.removeEventListener("scroll", update, { capture: true });
-      window.removeEventListener("resize", update);
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule, { capture: true });
+      window.removeEventListener("resize", schedule);
     };
   }, [activeChapterId, pageChapterCount]);
 
@@ -947,55 +1016,15 @@ export default function BookReader({
                 {/* Title and narrative text of every chapter on the page live in one <article>, so Read Aloud
                     reads them in a row; one <section> per chapter */}
                 <article ref={articleRef} lang="fr" className="flex-1 flex flex-col">
-                  {pageChapters.map((ch, chapterIndex) => {
-                    const TitleTag = chapterIndex === 0 ? "h1" : "h2";
-                    return (
-                      <section
-                        key={ch.id}
-                        data-chapter-id={ch.id}
-                        className={chapterIndex > 0 ? "mt-16 pt-10 border-t-2 border-black/10 dark:border-white/10" : ""}
-                      >
-                        {/* Elegant Title Header inside the page */}
-                        <div className="text-center pb-6 lg:pb-8 border-b border-black/5 dark:border-white/5 mb-6 lg:mb-8">
-                          <div aria-hidden="true" className="text-[11px] font-sans font-bold tracking-widest text-amber-800 dark:text-amber-550 uppercase">
-                            CHAPITRE {ch.number}
-                          </div>
-                          <TitleTag
-                            ref={chapterIndex === 0 ? titleRef : undefined}
-                            tabIndex={chapterIndex === 0 ? -1 : undefined}
-                            className="font-serif font-bold text-xl sm:text-2xl mt-1 tracking-tight outline-none"
-                          >
-                            {ch.title}
-                          </TitleTag>
-                        </div>
-
-                        {/* Plain Narrative text (Lora serif, exquisite spacing) */}
-                        <div
-                          style={{ lineHeight: settings.lineHeight }}
-                          className="text-left lg:text-justify hyphens-auto select-text focus:outline-none font-serif selection:bg-amber-700/20 space-y-[0.85em]"
-                        >
-                          {ch.translatedText
-                            ? ch.translatedText.split(/\n+/).map((para, index) => {
-                                const trimmed = para.trim();
-                                if (!trimmed) return null;
-                                return (
-                                  <p
-                                    key={index}
-                                    data-para-index={index}
-                                    className="paragraph-item transition-all duration-200 hover:bg-amber-500/5 dark:hover:bg-amber-500/2 px-2 -mx-2 rounded-lg"
-                                  >
-                                    {frenchTypography(trimmed)}
-                                  </p>
-                                );
-                              })
-                            : null}
-                        </div>
-
-                        {/* Reaching this marker marks the chapter as read */}
-                        <div data-chapter-end={ch.id} aria-hidden="true" className="h-px" />
-                      </section>
-                    );
-                  })}
+                  {pageChapters.map((ch, chapterIndex) => (
+                    <ChapterSection
+                      key={ch.id}
+                      chapter={ch}
+                      isFirst={chapterIndex === 0}
+                      lineHeight={settings.lineHeight}
+                      titleRef={titleRef}
+                    />
+                  ))}
                 </article>
 
                 {/* Bottom Paginated Navigation UI */}
