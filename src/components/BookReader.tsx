@@ -91,10 +91,13 @@ interface ChapterSectionProps {
   isFirst: boolean;
   lineHeight: number;
   onListenFromHere: (id: string) => void;
+  // First paragraph shown (listening resumed mid-chapter): the paragraphs above are left out of the page
+  fromPara: number;
+  onShowChapterStart: () => void;
   titleRef: React.RefObject<HTMLHeadingElement | null>;
 }
 
-const ChapterSection = React.memo(function ChapterSection({ chapter: ch, isFirst, lineHeight, titleRef, onListenFromHere }: ChapterSectionProps) {
+const ChapterSection = React.memo(function ChapterSection({ chapter: ch, isFirst, lineHeight, titleRef, onListenFromHere, fromPara, onShowChapterStart }: ChapterSectionProps) {
   const TitleTag = isFirst ? "h1" : "h2";
   return (
     <section
@@ -126,6 +129,15 @@ const ChapterSection = React.memo(function ChapterSection({ chapter: ch, isFirst
             <Play aria-hidden="true" className="w-6 h-6 lg:w-3.5 lg:h-3.5" />
           </button>
         )}
+        {fromPara > 0 && (
+          <button
+            type="button"
+            onClick={onShowChapterStart}
+            data-label="Afficher le début du chapitre"
+            aria-label="Afficher le début du chapitre"
+            className="listen-here mt-4 inline-flex items-center gap-2 min-h-16 lg:min-h-0 px-5 py-2 lg:px-3 lg:py-1.5 rounded-xl text-lg lg:text-xs font-sans font-bold bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 cursor-pointer active:scale-95"
+          />
+        )}
       </div>
 
       {/* Plain Narrative text (Lora serif, exquisite spacing) */}
@@ -136,7 +148,7 @@ const ChapterSection = React.memo(function ChapterSection({ chapter: ch, isFirst
         {ch.translatedText
           ? ch.translatedText.split(/\n+/).map((para, index) => {
               const trimmed = para.trim();
-              if (!trimmed) return null;
+              if (!trimmed || index < fromPara) return null;
               return (
                 <p
                   key={index}
@@ -506,6 +518,8 @@ export default function BookReader({
   // Opening a chapter on purpose (list, buttons, keys): always takes the reader to it, even when it is the
   // chapter the page already starts with
   const openChapter = (id: string, resume = false) => {
+    setListenStartStored(null);
+    setPickedPara(null);
     startAtTopRef.current = !resume && readChapterIdsRef.current.includes(id);
     setShowChaptersMobile(false);
     setActiveChapterId(id);
@@ -570,6 +584,63 @@ export default function BookReader({
   selectedProjectIdRef.current = selectedProjectId;
   const openChapterRef = useRef(openChapter);
   openChapterRef.current = openChapter;
+  // Listening stopped mid-chapter: tapping a paragraph offers to start the page at that paragraph, since Read Aloud
+  // always starts at the top of the page and does not scroll it (so the page cannot know where the voice stopped)
+  const listenKey = `reader_listen_start_${selectedProjectId}`;
+  const [listenStart, setListenStart] = useState<{ chapterId: string; index: number } | null>(null);
+  // Read once the novel is known (the chapters load after the reader appears)
+  useEffect(() => {
+    try {
+      setListenStart(JSON.parse(localStorage.getItem(listenKey) || "null"));
+    } catch {
+      setListenStart(null);
+    }
+  }, [listenKey]);
+  const setListenStartStored = (value: { chapterId: string; index: number } | null) => {
+    setListenStart(value);
+    if (value) localStorage.setItem(listenKey, JSON.stringify(value));
+    else localStorage.removeItem(listenKey);
+  };
+  const [pickedPara, setPickedPara] = useState<{ chapterId: string; index: number } | null>(null);
+  const onArticleClick = (e: React.MouseEvent) => {
+    if (window.getSelection()?.toString()) return; // selecting text, not picking a paragraph
+    const target = e.target as HTMLElement;
+    if (target.closest("button")) return;
+    const para = target.closest<HTMLElement>("p[data-para-index]");
+    const chapterId = para?.closest<HTMLElement>("section[data-chapter-id]")?.dataset.chapterId;
+    if (!para || !chapterId) return;
+    const index = Number(para.dataset.paraIndex);
+    setPickedPara((prev) => (prev && prev.chapterId === chapterId && prev.index === index ? null : { chapterId, index }));
+  };
+  // Mark the picked paragraph (directly on the page, so the memoized chapters are not rebuilt)
+  useEffect(() => {
+    if (!pickedPara) return;
+    const el = articleRef.current?.querySelector(
+      `section[data-chapter-id="${pickedPara.chapterId}"] [data-para-index="${pickedPara.index}"]`
+    );
+    el?.classList.add("para-picked");
+    const timer = setTimeout(() => setPickedPara(null), 8000);
+    return () => {
+      el?.classList.remove("para-picked");
+      clearTimeout(timer);
+    };
+  }, [pickedPara]);
+  const listenFromPickedPara = () => {
+    if (!pickedPara) return;
+    const picked = pickedPara;
+    openChapterRef.current(picked.chapterId);
+    startAtTopRef.current = true;
+    if (picked.index > 0) setListenStartStored(picked);
+    setToastMessage("Relance la lecture à voix haute : elle commencera à ce paragraphe");
+    setShowToast(true);
+  };
+  const showChapterStart = React.useCallback(() => {
+    setListenStart(null);
+    localStorage.removeItem(`reader_listen_start_${selectedProjectIdRef.current}`);
+    startAtTopRef.current = true;
+    setOpenNonce((n) => n + 1);
+  }, []);
+
   // Stable for the memoized chapters: rebuilding them would replace the text Read Aloud is reading
   const listenFromHere = React.useCallback((id: string) => {
     openChapterRef.current(id);
@@ -1111,7 +1182,7 @@ export default function BookReader({
                 
                 {/* Title and narrative text of every chapter on the page live in one <article>, so Read Aloud
                     reads them in a row; one <section> per chapter */}
-                <article ref={articleRef} lang="fr" className="flex-1 flex flex-col">
+                <article ref={articleRef} lang="fr" className="flex-1 flex flex-col" onClick={onArticleClick}>
                   {pageChapters.map((ch, chapterIndex) => (
                     <ChapterSection
                       key={ch.id}
@@ -1120,6 +1191,8 @@ export default function BookReader({
                       lineHeight={settings.lineHeight}
                       titleRef={titleRef}
                       onListenFromHere={listenFromHere}
+                      fromPara={chapterIndex === 0 && listenStart?.chapterId === ch.id ? listenStart.index : 0}
+                      onShowChapterStart={showChapterStart}
                     />
                   ))}
                 </article>
@@ -1186,6 +1259,26 @@ export default function BookReader({
           <div
             className="h-full bg-amber-600 transition-[width] duration-150"
             style={{ width: `${Math.round(progress * 100)}%` }}
+          />
+        </div>
+      )}
+
+      {/* Picked paragraph: start listening there (label in CSS so Read Aloud never reads it) */}
+      {pickedPara && !showChaptersMobile && (
+        <div aria-hidden="true" className="fixed bottom-4 left-0 right-0 z-50 flex justify-center gap-2 px-3 font-sans">
+          <button
+            type="button"
+            onClick={listenFromPickedPara}
+            data-label="Écouter à partir de ce paragraphe"
+            className="listen-here flex items-center gap-2 min-h-16 lg:min-h-0 px-5 py-3 lg:py-2 rounded-2xl text-lg lg:text-sm font-bold bg-amber-700 text-white shadow-xl cursor-pointer active:scale-95"
+          >
+            <Play className="w-6 h-6 lg:w-4 lg:h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setPickedPara(null)}
+            data-label="✕"
+            className="listen-here min-h-16 min-w-16 lg:min-h-0 lg:min-w-0 px-4 rounded-2xl text-lg lg:text-sm font-bold bg-stone-800 text-white shadow-xl cursor-pointer"
           />
         </div>
       )}
