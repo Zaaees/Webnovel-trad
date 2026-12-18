@@ -314,10 +314,21 @@ export default function BookReader({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
+  // Bumped when a chapter is opened explicitly (list, buttons), so that opening the chapter already at the top
+  // of the page still takes the reader back to it
+  const [openNonce, setOpenNonce] = useState<number>(0);
+  const startAtTopRef = useRef<boolean>(false);
+
   // Scroll back to top or restore reading position on chapter change
   useEffect(() => {
     if (activeChapterId) {
-      const savedParaIndex = localStorage.getItem(`reader_progress_${selectedProjectId}_${activeChapterId}`);
+      // A chapter already read, opened again from the list or the buttons, starts at its top and not on its last
+      // paragraph; resuming (reload, return to the app) keeps the saved paragraph
+      const startAtTop = startAtTopRef.current;
+      startAtTopRef.current = false;
+      const savedParaIndex = startAtTop
+        ? null
+        : localStorage.getItem(`reader_progress_${selectedProjectId}_${activeChapterId}`);
 
       if (savedParaIndex !== null) {
         const index = parseInt(savedParaIndex, 10);
@@ -327,7 +338,13 @@ export default function BookReader({
           const container = scrollContainerRef.current;
           const element = container?.querySelector(`section[data-chapter-id="${activeChapterId}"] [data-para-index="${index}"]`);
           if (element) {
-            element.scrollIntoView({ behavior: "auto", block: "center" });
+            // Put the paragraph at 40 % of the screen height: the lowest one inside the band that records progress
+            // (25-45 %), so each reload resumes on this very paragraph (centering it made the position drift back
+            // a little at every reload)
+            element.scrollIntoView({ behavior: "auto", block: "start" });
+            const offset = Math.round(window.innerHeight * 0.4);
+            if (container && container.scrollHeight > container.clientHeight + 1) container.scrollTop -= offset;
+            else window.scrollBy({ top: -offset, behavior: "instant" });
             setToastMessage(`Lecture reprise au paragraphe ${index + 1}`);
             setShowToast(true);
           } else {
@@ -348,7 +365,7 @@ export default function BookReader({
         return () => clearTimeout(focusTimeout);
       }
     }
-  }, [activeChapterId, selectedProjectId]);
+  }, [activeChapterId, selectedProjectId, openNonce]);
 
   // Auto-hide toast after 2.5 seconds
   useEffect(() => {
@@ -389,7 +406,9 @@ export default function BookReader({
   useEffect(() => {
     const update = () => {
       const el = articleRef.current;
-      if (!el) return;
+      // On mobile the chapter list hides the text: every chapter then measures at the top of the screen, which
+      // used to make the last chapter of the page "current", add the next ones, and so on to the end of the book
+      if (!el || showChaptersMobile || el.getClientRects().length === 0) return;
       const rect = el.getBoundingClientRect();
       const scrollable = rect.height - window.innerHeight;
       const value = scrollable <= 0 ? 1 : Math.min(1, Math.max(0, -rect.top / scrollable));
@@ -412,7 +431,8 @@ export default function BookReader({
         update();
       });
     };
-    update();
+    // Next frame: closing the chapter list puts the reader back at its place only then
+    schedule();
     window.addEventListener("scroll", schedule, { passive: true, capture: true });
     window.addEventListener("resize", schedule);
     return () => {
@@ -420,7 +440,7 @@ export default function BookReader({
       window.removeEventListener("scroll", schedule, { capture: true });
       window.removeEventListener("resize", schedule);
     };
-  }, [activeChapterId, pageChapterCount]);
+  }, [activeChapterId, pageChapterCount, showChaptersMobile]);
 
   // Mobile toolbar: hide while scrolling down through the text, show again when scrolling up
   useEffect(() => {
@@ -459,16 +479,27 @@ export default function BookReader({
   // Pagination: the page shows the opened chapter, plus the following ones in continuous reading
   const currentIndex = sortedChapters.findIndex((c) => c.id === activeChapterId);
   const pageChapters = currentIndex >= 0 ? sortedChapters.slice(currentIndex, currentIndex + 1 + pageChapterCount) : [];
-  const lastPageIndex = currentIndex + pageChapters.length - 1;
-  const prevChapter = currentIndex > 0 ? sortedChapters[currentIndex - 1] : null;
-  const nextChapter = currentIndex >= 0 && lastPageIndex < sortedChapters.length - 1 ? sortedChapters[lastPageIndex + 1] : null;
   // The chapter being read right now (differs from the opened one once continuous reading moves on)
   const currentChapter = pageChapters.find((c) => c.id === visibleChapterId) || activeChapter;
+  // Previous / next are counted from the chapter being read, not from the one the page was opened on
+  // (in continuous reading, "previous" used to jump back to before the opened chapter and "next" past the whole page)
+  const readingIndex = currentChapter ? sortedChapters.findIndex((c) => c.id === currentChapter.id) : -1;
+  const prevChapter = readingIndex > 0 ? sortedChapters[readingIndex - 1] : null;
+  const nextChapter = readingIndex >= 0 && readingIndex < sortedChapters.length - 1 ? sortedChapters[readingIndex + 1] : null;
+
+  // Opening a chapter on purpose (list, buttons, keys): always takes the reader to it, even when it is the
+  // chapter the page already starts with
+  const openChapter = (id: string, resume = false) => {
+    startAtTopRef.current = !resume && readChapterIdsRef.current.includes(id);
+    setShowChaptersMobile(false);
+    setActiveChapterId(id);
+    setOpenNonce((n) => n + 1);
+  };
 
   // Infinite reading: opening a chapter (or switching the mode) starts again with a short page
   useEffect(() => {
     setExtraChapters(INFINITE_AHEAD);
-  }, [activeChapterId, selectedProjectId, settings.infinite]);
+  }, [activeChapterId, selectedProjectId, settings.infinite, openNonce]);
 
   // ...then, while not paused, keep INFINITE_AHEAD chapters below the one being read (Read Aloud scrolls too)
   const visibleIndexOnPage = Math.max(0, pageChapters.findIndex((c) => c.id === visibleChapterId));
@@ -485,16 +516,29 @@ export default function BookReader({
     setShowToast(true);
   };
 
+  // When this tab last recorded the chapter being read (to spot a later reading in another tab or the installed app)
+  const lastWriteRef = useRef<number>(0);
+  const previousCurrentIdRef = useRef<string | null>(null);
+
   // Remember the chapter being read, so the next visit resumes here
   useEffect(() => {
     if (currentChapter && selectedProjectId) {
       localStorage.setItem("reader_last_project", selectedProjectId);
       localStorage.setItem(`reader_last_chapter_${selectedProjectId}`, currentChapter.id);
+      const stamp = Date.now();
+      localStorage.setItem(`reader_last_chapter_at_${selectedProjectId}`, String(stamp));
+      lastWriteRef.current = stamp;
       // Keep the address in step too, so a reload resumes on the chapter being read
-      if (currentChapter.id !== activeChapterId && window.location.hash) {
+      // (also when scrolling back up to the opened chapter: the address used to keep the later one).
+      // Not on the first run: the app has not read the chapter asked for in the address yet.
+      const isFirstRun = previousCurrentIdRef.current === null;
+      previousCurrentIdRef.current = currentChapter.id;
+      if (!isFirstRun && window.location.hash) {
         const params = new URLSearchParams(window.location.hash.substring(1));
-        params.set("chapter", currentChapter.id);
-        window.history.replaceState(null, "", `#${params.toString()}`);
+        if (params.get("chapter") !== currentChapter.id) {
+          params.set("chapter", currentChapter.id);
+          window.history.replaceState(null, "", `#${params.toString()}`);
+        }
       }
     }
   }, [currentChapter?.id, selectedProjectId]);
@@ -506,6 +550,19 @@ export default function BookReader({
   currentChapterIdRef.current = currentChapter?.id ?? null;
   const activeChapterIdRef = useRef<string | null>(activeChapterId);
   activeChapterIdRef.current = activeChapterId;
+  const selectedProjectIdRef = useRef<string>(selectedProjectId);
+  selectedProjectIdRef.current = selectedProjectId;
+  const openChapterRef = useRef(openChapter);
+  openChapterRef.current = openChapter;
+
+  // Leaving the reader (Traduction tab): hand the chapter being read back to the app, so coming back
+  // reopens that chapter and not the one the continuous page was opened on, a few chapters earlier
+  useEffect(() => {
+    return () => {
+      const readingId = currentChapterIdRef.current;
+      if (readingId && readingId !== activeChapterIdRef.current) setActiveChapterId(readingId);
+    };
+  }, [setActiveChapterId]);
   useEffect(() => {
     const BREAK_MS = 60 * 1000;
     let hiddenAt: number | null = document.hidden ? Date.now() : null;
@@ -516,6 +573,15 @@ export default function BookReader({
       }
       const wasAwayLongEnough = hiddenAt !== null && Date.now() - hiddenAt >= BREAK_MS;
       hiddenAt = null;
+      // Reading went on elsewhere (another tab, the installed app): this page is behind, jump to that chapter
+      // instead of letting this old page write its older chapter back as the place to resume
+      const projectId = selectedProjectIdRef.current;
+      const elsewhereId = localStorage.getItem(`reader_last_chapter_${projectId}`);
+      const elsewhereAt = Number(localStorage.getItem(`reader_last_chapter_at_${projectId}`) || 0);
+      if (elsewhereId && elsewhereAt > lastWriteRef.current && elsewhereId !== currentChapterIdRef.current) {
+        openChapterRef.current(elsewhereId, true);
+        return;
+      }
       const readingId = currentChapterIdRef.current;
       if (wasAwayLongEnough && readingId && readingId !== activeChapterIdRef.current) {
         setActiveChapterId(readingId);
@@ -542,12 +608,12 @@ export default function BookReader({
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
-      if (e.key === "ArrowLeft" && prevChapter) setActiveChapterId(prevChapter.id);
-      if (e.key === "ArrowRight" && nextChapter) setActiveChapterId(nextChapter.id);
+      if (e.key === "ArrowLeft" && prevChapter) openChapter(prevChapter.id);
+      if (e.key === "ArrowRight" && nextChapter) openChapter(nextChapter.id);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [prevChapter?.id, nextChapter?.id, setActiveChapterId]);
+  }, [prevChapter?.id, nextChapter?.id]);
 
   // Keep track of which paragraph is currently visible in the center area of the screen
   useEffect(() => {
@@ -648,7 +714,15 @@ export default function BookReader({
         <div>
           <div className="text-sm lg:text-[10px] font-bold uppercase tracking-wider opacity-60 mb-1.5">Lecture continue</div>
           <div className="flex gap-1.5">
-            <button type="button" onClick={() => updateSettings({ infinite: false })} className={segmentClass(!settings.infinite)}>
+            <button
+              type="button"
+              onClick={() => {
+                // The page shrinks to one chapter: keep the one being read, not the one the page was opened on
+                if (settings.infinite && currentChapter && currentChapter.id !== activeChapterId) openChapter(currentChapter.id, true);
+                updateSettings({ infinite: false });
+              }}
+              className={segmentClass(!settings.infinite)}
+            >
               Non
             </button>
             <button
@@ -732,7 +806,6 @@ export default function BookReader({
             value={selectedProjectId}
             onChange={(e) => {
               onSelectProject(e.target.value);
-              setActiveChapterId(null);
             }}
             className={`w-full border rounded-xl px-3 min-h-16 lg:min-h-0 py-2.5 text-xl lg:text-xs font-semibold outline-none cursor-pointer transition ${
               isDarkMode 
@@ -795,7 +868,7 @@ export default function BookReader({
                   <button
                     key={ch.id}
                     data-active-chapter={isActive ? "true" : undefined}
-                    onClick={() => setActiveChapterId(ch.id)}
+                    onClick={() => openChapter(ch.id)}
                     className={`w-full text-left p-5 lg:p-3 rounded-xl border text-base lg:text-xs font-sans transition-all flex items-center justify-between gap-2 cursor-pointer ${
                       isActive
                         ? "bg-amber-100/40 dark:bg-amber-900/20 border-amber-400 text-amber-900 dark:text-amber-400 font-bold shadow-sm"
@@ -1032,7 +1105,7 @@ export default function BookReader({
                   {prevChapter ? (
                     <button
                       type="button"
-                      onClick={() => setActiveChapterId(prevChapter.id)}
+                      onClick={() => openChapter(prevChapter.id)}
                       className="flex items-center gap-1.5 min-h-16 lg:min-h-0 px-6 py-3 lg:px-4 lg:py-2 text-xl lg:text-xs bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 rounded-xl transition cursor-pointer active:scale-95 text-[#4a3525] dark:text-[#ded1be]"
                       id="btn-prev-page-bottom"
                     >
@@ -1044,13 +1117,13 @@ export default function BookReader({
                   )}
 
                   <span className="opacity-40 italic text-base lg:text-xs">
-                    Ch {currentChapter.number} de {sortedChapters.length}
+                    {readingIndex + 1}<sup>e</sup> sur {sortedChapters.length}
                   </span>
 
                   {nextChapter ? (
                     <button
                       type="button"
-                      onClick={() => setActiveChapterId(nextChapter.id)}
+                      onClick={() => openChapter(nextChapter.id)}
                       className="flex items-center gap-1.5 min-h-16 lg:min-h-0 px-6 py-3 lg:px-4 lg:py-2 text-xl lg:text-xs bg-amber-700 text-white hover:bg-amber-600 rounded-xl transition cursor-pointer active:scale-95 font-bold shadow-sm"
                       id="btn-next-page-bottom"
                     >
