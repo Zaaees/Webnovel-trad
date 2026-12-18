@@ -68,3 +68,14 @@ body, #root, #book-reader-container {
   overflow-x: clip !important;
   max-width: 100vw;
 }
+
+/* "Listen from here" label: generated text, so Read Aloud does not read it out with the chapter */
+.listen-here::after {
+  content: attr(data-label);
+}
+
+/* Paragraph picked to start listening from */
+.para-picked {
+  outline: 3px solid rgb(180 83 9 / 0.6);
+  background: rgb(245 158 11 / 0.12);
+}

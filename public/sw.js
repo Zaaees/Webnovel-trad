@@ -41,6 +41,45 @@ async function networkFirst(request, cacheName, cacheKey, timeoutMs) {
   ]);
 }
 
+// Same file version? (GitHub Pages sends ETag and Last-Modified)
+function versionOf(response) {
+  return response.headers.get("etag") || response.headers.get("last-modified") || response.headers.get("content-length") || "";
+}
+
+// Chapters: like networkFirst, but when the cached copy had to be shown and the download then brings a different
+// version, the open pages are told so they switch to it at once
+async function dataNetworkFirst(request, cacheKey, timeoutMs) {
+  const cache = await caches.open(DATA_CACHE);
+  const cached = await cache.match(cacheKey);
+  let servedCached = false;
+  const network = fetch(request).then((response) => {
+    if (response.ok) {
+      cache
+        .put(cacheKey, response.clone())
+        .then(async () => {
+          if (!servedCached || !cached || versionOf(cached) === versionOf(response)) return;
+          const clients = await self.clients.matchAll({ type: "window" });
+          clients.forEach((client) => client.postMessage({ type: "data-updated", url: cacheKey }));
+        })
+        .catch(() => {});
+    }
+    return response;
+  });
+  if (!cached) return network;
+  network.catch(() => {});
+  return new Promise((resolve) => {
+    let settled = false;
+    const settle = (fromCache, value) => {
+      if (settled) return;
+      settled = true;
+      servedCached = fromCache;
+      resolve(value);
+    };
+    network.then((response) => settle(false, response), () => settle(true, cached));
+    setTimeout(() => settle(true, cached), timeoutMs);
+  });
+}
+
 async function cacheFirst(request, cacheName) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
@@ -65,7 +104,7 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith(networkFirst(request, APP_CACHE, scopeUrl.href));
   } else if (url.pathname.endsWith("/data/projects.json")) {
-    event.respondWith(networkFirst(request, DATA_CACHE, url.origin + url.pathname, DATA_TIMEOUT_MS));
+    event.respondWith(dataNetworkFirst(request, url.origin + url.pathname, DATA_TIMEOUT_MS));
   } else {
     event.respondWith(cacheFirst(request, APP_CACHE));
   }

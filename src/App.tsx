@@ -151,9 +151,16 @@ export default function App() {
     });
   };
 
+  // Run once the chapters are loaded, not again each time the data object is replaced: re-applying the address
+  // (or rewriting it with the opened chapter) would send continuous reading back to the chapter it was opened on
+  const projectsLoaded = projects.length > 0;
+  const projectsRef = React.useRef(projects);
+  projectsRef.current = projects;
+
   // Deep routing via URL Hash change & initialization
   useEffect(() => {
-    if (projects.length === 0) return;
+    if (!projectsLoaded) return;
+    const projects = projectsRef.current;
 
     const parseHashAndApply = () => {
       const hash = window.location.hash.substring(1);
@@ -188,11 +195,11 @@ export default function App() {
     // Listen to hash changes
     window.addEventListener("hashchange", parseHashAndApply);
     return () => window.removeEventListener("hashchange", parseHashAndApply);
-  }, [projects]);
+  }, [projectsLoaded]);
 
   // Synchronize state back onto URL hash seamlessly
   useEffect(() => {
-    if (projects.length === 0) return;
+    if (!projectsLoaded) return;
 
     const hashParams = new URLSearchParams();
     hashParams.set("tab", activeTab);
@@ -205,7 +212,25 @@ export default function App() {
     if (window.location.hash !== nextHash) {
       window.history.replaceState(null, "", nextHash);
     }
-  }, [activeTab, selectedProjectId, selectedChapterId, projects]);
+  }, [activeTab, selectedProjectId, selectedChapterId, projectsLoaded]);
+
+  // The offline copy of the chapters was shown (no network, or too slow) and a newer one has just been downloaded:
+  // switch to it without a reload, so a fixed chapter order is not left waiting for the next visit
+  useEffect(() => {
+    if (!("serviceWorker" in navigator) || !("caches" in window)) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type !== "data-updated" || typeof event.data.url !== "string") return;
+      caches
+        .match(event.data.url)
+        .then((response) => (response ? response.json() : null))
+        .then((data) => {
+          if (Array.isArray(data) && data.length > 0) setProjects(data);
+        })
+        .catch((err) => console.warn("Could not read the updated chapters:", err));
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, []);
 
   // Update browser tab/window title for cleaner bookmarking
   useEffect(() => {
