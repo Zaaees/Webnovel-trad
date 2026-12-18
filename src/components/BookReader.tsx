@@ -34,7 +34,9 @@ const MEASURES = [
 
 // Edge's Read Aloud cannot be told to open the next page: chaining chapters means putting them on the same page.
 // In infinite reading the page always keeps this many chapters ahead of the one being read.
-const INFINITE_AHEAD = 2;
+// Read Aloud does not scroll the page on Edge Android, so the page cannot follow the voice: it must already
+// hold enough chapters for a long listen (5 ahead = 6 chapters in a row).
+const INFINITE_AHEAD = 5;
 
 const THEMES: { id: ReaderTheme; label: string; swatch: string }[] = [
   { id: "parchment", label: "Parchemin", swatch: "bg-[#fcf8f2]" },
@@ -88,10 +90,11 @@ interface ChapterSectionProps {
   chapter: Chapter;
   isFirst: boolean;
   lineHeight: number;
+  onListenFromHere: (id: string) => void;
   titleRef: React.RefObject<HTMLHeadingElement | null>;
 }
 
-const ChapterSection = React.memo(function ChapterSection({ chapter: ch, isFirst, lineHeight, titleRef }: ChapterSectionProps) {
+const ChapterSection = React.memo(function ChapterSection({ chapter: ch, isFirst, lineHeight, titleRef, onListenFromHere }: ChapterSectionProps) {
   const TitleTag = isFirst ? "h1" : "h2";
   return (
     <section
@@ -110,6 +113,19 @@ const ChapterSection = React.memo(function ChapterSection({ chapter: ch, isFirst
         >
           {ch.title}
         </TitleTag>
+        {/* Read Aloud always starts at the top of the page: this removes the chapters above, so starting it again
+            begins here. Its label is CSS-generated text, not a text node, so that the voice does not read it out. */}
+        {!isFirst && (
+          <button
+            type="button"
+            onClick={() => onListenFromHere(ch.id)}
+            data-label="Écouter à partir d'ici"
+            aria-label="Écouter à partir d'ici"
+            className="listen-here mt-4 inline-flex items-center gap-2 min-h-16 lg:min-h-0 px-5 py-2 lg:px-3 lg:py-1.5 rounded-xl text-lg lg:text-xs font-sans font-bold bg-amber-700/10 text-amber-900 dark:text-amber-300 border border-amber-700/20 cursor-pointer active:scale-95"
+          >
+            <Play aria-hidden="true" className="w-6 h-6 lg:w-3.5 lg:h-3.5" />
+          </button>
+        )}
       </div>
 
       {/* Plain Narrative text (Lora serif, exquisite spacing) */}
@@ -554,6 +570,13 @@ export default function BookReader({
   selectedProjectIdRef.current = selectedProjectId;
   const openChapterRef = useRef(openChapter);
   openChapterRef.current = openChapter;
+  // Stable for the memoized chapters: rebuilding them would replace the text Read Aloud is reading
+  const listenFromHere = React.useCallback((id: string) => {
+    openChapterRef.current(id);
+    startAtTopRef.current = true; // the page starts with this chapter's title, where the voice will start
+    setToastMessage("Relance la lecture à voix haute : elle commencera ici");
+    setShowToast(true);
+  }, []);
 
   // Leaving the reader (Traduction tab): hand the chapter being read back to the app, so coming back
   // reopens that chapter and not the one the continuous page was opened on, a few chapters earlier
@@ -1096,6 +1119,7 @@ export default function BookReader({
                       isFirst={chapterIndex === 0}
                       lineHeight={settings.lineHeight}
                       titleRef={titleRef}
+                      onListenFromHere={listenFromHere}
                     />
                   ))}
                 </article>
