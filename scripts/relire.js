@@ -12,7 +12,7 @@ import { parseTranslation } from './chapitre.js';
 import { checkTranslation, paragraphs } from '../src/translation-check.js';
 import { empreinte } from './chaine/texte.js';
 import { alertes } from './chaine/controle.js';
-import { termesPresents, formesFr } from './chaine/glossaire.js';
+import { termesPresents } from './chaine/glossaire.js';
 import { pieger, depouiller, aRelire } from './chaine/relecture.js';
 import { piegesRequis } from './chaine/preuve.js';
 
@@ -46,7 +46,9 @@ function preparer(projet, n) {
   const numeros = premier ? segments.map(s => s.n) : aRelire(segments, fr, etat.approuves);
   if (!numeros.length) return console.log('Tout est relu : lancer « npm run chapitre -- enregistrer ».');
   const termes = termesPresents(p.glossary, vo.join('\n'));
-  const noms = termes.filter(e => /^\p{Lu}\S*( \p{Lu}\S*)+$/u.test(e.translation)).map(e => formesFr(e).at(-1));
+  // Noms de personnages seulement : échanger un nom contre un lieu ou un objet se verrait trop facilement
+  const fiches = path.join(process.cwd(), 'data', 'personnages', `${projet}.json`);
+  const noms = fs.existsSync(fiches) ? lire(fiches).map(c => c.nom).filter(x => vf.some(t => t.includes(x))) : [];
   const { textes, cle } = premier ? pieger(numeros, fr, noms) : { textes: fr, cle: [] };
   if (premier && cle.length < piegesRequis(vo.length)) throw new Error(`Seulement ${cle.length} erreur(s) volontaire(s) possible(s) : relancer.`);
   const pieges = new Set(cle.map(c => c.n));

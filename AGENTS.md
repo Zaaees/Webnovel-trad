@@ -16,8 +16,10 @@ Vous devez suivre scrupuleusement la procédure ci-dessous :
 1. `npm run chapitre -- prochains <projet> [nombre]` liste les prochains chapitres à traduire, dans l'ordre.
 2. `npm run chapitre -- preparer <projet> <numéro>` écrit `data/travail/<projet>/<numéro>.md` (VO avec paragraphes numérotés, fin du chapitre précédent, début du suivant, seuls termes du glossaire présents dans le chapitre) et un modèle `<numéro>.fr.txt`.
 3. Remplissez `<numéro>.fr.txt` : `TITRE`, `RACCORD`, la traduction de chaque paragraphe derrière son numéro `[n]`, puis les nouveaux termes sous `GLOSSAIRE` (`terme VO => traduction | note`). **Un paragraphe VO = un paragraphe VF** : ne fusionnez, ne coupez et ne renumérotez rien. Ne touchez pas à la ligne `SOURCE`.
-4. `npm run chapitre -- enregistrer <projet> <numéro>` contrôle le fichier, copie l'ancien état du chapitre dans `data/backups/chapitres/`, puis n'écrit que ce chapitre. Il refuse d'enregistrer si un paragraphe est vide, manquant, amputé ou resté en anglais, si la VO a changé ou si le chapitre est déjà traduit.
-- Un paragraphe signalé « phrase manquante ? » se compare à la VO : complétez-le. N'utilisez `--relu <n>` qu'après avoir vérifié que tout y est.
+4. Faites relire par un **second agent** (voir « Étape D ») : `npm run relire -- preparer <projet> <numéro>`, puis `npm run relire -- depouiller <projet> <numéro>`.
+5. `npm run chapitre -- enregistrer <projet> <numéro>` contrôle le fichier, copie l'ancien état du chapitre dans `data/backups/chapitres/`, puis n'écrit que ce chapitre. Il refuse d'enregistrer si un paragraphe est vide, manquant, amputé ou resté en anglais, si la VO a changé, si le chapitre est déjà traduit, si un paragraphe n'a pas été relu dans son état final ou si un nouveau terme contredit le glossaire.
+- Un paragraphe signalé « phrase manquante ? » se compare à la VO : complétez-le s'il manque quelque chose. Ces alertes sont transmises au relecteur comme points à vérifier en priorité.
+- **Lots de 10 chapitres au plus par conversation** : au-delà, la qualité baisse. Continuez le lot suivant dans une nouvelle conversation.
 - `--remplacer` écrase une traduction terminée : **seulement si l'utilisateur l'a demandé** pour ce chapitre.
 
 ### 2. Analyse des cibles
@@ -33,7 +35,7 @@ Vous devez suivre scrupuleusement la procédure ci-dessous :
 - Pour garantir la **qualité et la fidélité littéraire maximales du 1er au dernier chapitre** :
   - Vous devez traiter les chapitres **STRICTEMENT UN PAR UN, D'AFFILÉE**.
   - **INTERDICTION ABSOLUE** de créer un script de raccourci qui ne traduit que les titres ou qui génère du texte factice !
-  - Pour CHAQUE chapitre individuel du lot, vous devez dérouler l'intégralité du pipeline ci-dessous (Extraction Lore -> Étape -1 -> Étape A -> Étape B -> Étape C -> Sauvegarde) avant de passer physiquement au chapitre suivant.
+  - Pour CHAQUE chapitre individuel du lot, vous devez dérouler l'intégralité du pipeline ci-dessous (Extraction Lore -> Étape -1 -> Étape A -> Étape B -> Étape C -> Étape D -> Sauvegarde) avant de passer physiquement au chapitre suivant.
 - Pour chaque chapitre, extrayez :
   - `originalText` (le texte complet à traduire)
   - `title` (le titre d'origine)
@@ -57,7 +59,8 @@ Exécutez ce pipeline pour chaque chapitre de manière extrêmement méticuleuse
 - S'il y a des termes pertinents (ne prenez pas de vocabulaire générique), proposez pour chacun :
   - Sa traduction française la plus élégante et contextualisée.
   - Sa définition/note de lore courte.
-- Écrivez ces nouveaux termes sous `GLOSSAIRE` dans le `.fr.txt` : l'enregistrement les ajoute au projet, sans jamais modifier un terme existant.
+- Écrivez ces nouveaux termes sous `GLOSSAIRE` dans le `.fr.txt` : l'enregistrement les ajoute au projet, sans jamais modifier un terme existant. Une autre traduction pour un terme déjà connu est refusée : reprenez celle du glossaire, ou soumettez le changement à l'utilisateur.
+- Le dossier du chapitre donne aussi les personnages présents (`data/personnages/<projet>.json` : genre, rôle, façon de parler). Complétez ce fichier quand un personnage récurrent apparaît, sans rien inventer.
 
 #### Étape Préliminaire : Cartographie du Glossaire (Sourcing & Matching)
 - Avant d'entamer la traduction physique du texte, examinez attentivement le texte original et le glossaire enrichi (anciens termes + nouveaux termes détectés).
@@ -88,6 +91,14 @@ Exécutez ce pipeline pour chaque chapitre de manière extrêmement méticuleuse
 - Assurez-vous d'incorporer les expressions de dialogue naturelles en français.
 - Vérifiez une dernière fois que le texte poli final respecte toujours la règle d'intégrité de volume (>= 85%).
 
+#### Étape D : Relecture par un second agent (OBLIGATOIRE)
+- `npm run relire -- preparer <projet> <n>` écrit `<n>.relire.md`, une copie VO/VF dans laquelle 6 erreurs volontaires sont cachées (phrase retirée, négation, nombre ou nom changé). Votre `.fr.txt` n'est pas touché.
+- Lancez un **nouvel agent, sans le contexte de la traduction**. Il ne lit que `<n>.relire.md` et écrit `<n>.avis.txt` : `12 ok` ou `13 pb : explication et correction`, une ligne par numéro. Ne lui montrez jamais `data/travail/.cles/`, et ne lui dites pas où sont les erreurs. Ne rédigez jamais l'avis vous-même.
+- `npm run relire -- depouiller <projet> <n>` : si une seule erreur volontaire a été manquée, la relecture est annulée ; recommencez avec un nouveau relecteur.
+- Corrigez les vrais problèmes dans `<n>.fr.txt`, puis relancez `preparer`, un relecteur et `depouiller` jusqu'à « Tout est relu ». Seuls les paragraphes corrigés ou piégés repassent.
+- Un paragraphe encore contesté après deux corrections : n'enregistrez pas le chapitre, arrêtez le lot et signalez-le à l'utilisateur.
+- L'enregistrement écrit la preuve dans `data/relectures/<projet>/<n>.json`. `npm run check:chapters` bloque la publication sans elle, ou si le texte a changé depuis. N'écrivez ni ne modifiez jamais une preuve, ni la liste `scripts/chaine/sans-relecture.json` (chapitres traduits avant cette règle).
+
 ### 4. Sauvegarde
 - Lancez `npm run chapitre -- enregistrer <projet> <numéro>` après chaque chapitre, avant de commencer le suivant. Il met à jour le statut, le titre, `translatedText`, `raccord`, `validationNotes`, le glossaire, les deux copies de `projects.json`, `scripts/translated-chapters.json` et les trous annoncés dans le sommaire.
 - S'il refuse, corrigez le `.fr.txt` et relancez. Ne contournez jamais un refus en modifiant le JSON.
@@ -96,7 +107,7 @@ Exécutez ce pipeline pour chaque chapitre de manière extrêmement méticuleuse
 ### 4.1 Synchronisation et Push Automatique sur GitHub OBLIGATOIRE
 - Dès que la sauvegarde locale des fichiers JSON est terminée avec succès :
   - Exécutez `npm run check:chapters` (vérification de l'ordre des chapitres, voir « Ordre des chapitres » ci-dessous). **S'il signale une anomalie, ne poussez pas** : corrigez l'ordre ou signalez-la à l'utilisateur.
-  - Exécutez `git add data/projects.json public/data/projects.json public/data/toc scripts/translated-chapters.json`
+  - Exécutez `git add data/projects.json public/data/projects.json public/data/toc scripts/translated-chapters.json data/relectures data/personnages`
   - Effectuez un commit Git avec un message descriptif (ex: `feat: translate chapters <ids> and update lore glossary`)
   - Exécutez `git push origin main` pour publier immédiatement et automatiquement les modifications sur le dépôt distant GitHub.
 
@@ -137,6 +148,11 @@ Le traducteur de la VO publie parfois un chapitre en retard. Exemple réel : dan
 ### Syntaxe : `/add-lore <project-id> <original-term>` (ex. `/add-lore lotm-chinese Beyonder` ou `/add-lore coiling-dragon Coiling Dragon`)
 
 Lorsqu'un utilisateur vous demande d'ajouter un terme ou d'en générer un, executez cette instruction :
+
+### 0. Règles du glossaire
+- Cherchez d'abord le terme et ses variantes d'écriture (`original` et `variants`). S'il existe, ne créez pas de seconde entrée : ajoutez l'autre écriture à `variants`.
+- Un même terme n'a qu'une traduction. Changer une traduction existante demande l'accord de l'utilisateur, surtout si l'entrée est `locked`.
+- `npm run check:chapters` bloque les doublons et les contradictions.
 
 ### 1. Chargement du fichier
 - Appelez `view_file` sur `/data/projects.json`.
