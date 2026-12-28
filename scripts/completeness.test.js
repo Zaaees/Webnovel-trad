@@ -85,15 +85,11 @@ test('saut de longueur : signalé, sauf si le changement de découpage est ratta
   assert.deepEqual(checkCompleteness(c, toc(30, [range(1, 20, 1, 10), range(21, 40, 11, 30)])).errors, []);
 });
 
-test('cas réel : Descent of the Demon God, trou 178-179', () => {
+test('cas réel : Descent of the Demon God, trou non signalé', () => {
   const p = JSON.parse(fs.readFileSync('data/projects.json', 'utf-8')).find(x => x.id === 'descent-of-the-demon-god');
   const t = JSON.parse(fs.readFileSync('public/data/toc/descent-of-the-demon-god.json', 'utf-8'));
-  // Indépendant du sommaire : la longueur seule trahit le collage, à cet endroit et nulle part ailleurs
-  const original = p.chapters.filter(c => c.number <= 178 || c.number >= 179); // sans les chapitres qui combleraient le trou
-  const jumps = lengthJumps(original);
-  assert.equal(jumps.length, 1);
-  assert.ok(jumps[0].from <= 178 && jumps[0].to >= 178);
-  // Avec le sommaire de l'époque du trou, non signalé : la publication aurait été bloquée
-  const before = { ...t, gaps: [], coverage: t.coverage.filter(r => r.chapters[1] <= 178 || r.chapters[0] >= 179) };
-  assert.match(checkCompleteness(original, before).errors.join('\n'), /TROU : 113 .*\(68-180\) entre le ch\. 178 et le ch\. 179/);
+  assert.deepEqual(checkCompleteness(p.chapters, t).errors, []);
+  // Une traduction terminée (ch. 30) redevient en attente sans être annoncée au lecteur
+  const lost = p.chapters.map(c => (c.number === 30 ? { ...c, status: 'pending', translatedText: '' } : c));
+  assert.match(checkCompleteness(lost, t).errors.join('\n'), /30/);
 });

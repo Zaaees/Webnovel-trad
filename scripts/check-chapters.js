@@ -13,13 +13,15 @@
 import fs from 'fs';
 import path from 'path';
 import { continuityScores, SWAP_THRESHOLD } from './chapter-continuity.js';
-import { checkCompleteness } from '../src/completeness.js';
+import { checkCompleteness, isSummary } from '../src/completeness.js';
+import { checkTranslation, inRanges } from '../src/translation-check.js';
 
 const root = process.cwd();
 const DATA = path.join(root, 'data', 'projects.json');
 const PUBLIC = path.join(root, 'public', 'data', 'projects.json');
 const TOC_DIR = path.join(root, 'public', 'data', 'toc');
 const ALLOW = path.join(root, 'scripts', 'chapter-checks-allow.json');
+const TRANSLATED = path.join(root, 'scripts', 'translated-chapters.json');
 
 // Mentions typiques d'un chapitre publié hors de sa place par le traducteur de la VO.
 const OUT_OF_ORDER = /missing chapter|uploading missing|forgot(ten)? to (upload|post)|out of order|should have been (posted|uploaded)|skipped chapter|chapitre (oublié|manquant)/i;
@@ -35,6 +37,10 @@ if (fs.existsSync(PUBLIC) && fs.readFileSync(PUBLIC, 'utf-8') !== raw) {
 }
 const allow = fs.existsSync(ALLOW) ? JSON.parse(fs.readFileSync(ALLOW, 'utf-8')) : {};
 const projects = JSON.parse(raw);
+const translated = fs.existsSync(TRANSLATED) ? JSON.parse(fs.readFileSync(TRANSLATED, 'utf-8')) : {};
+for (const id of Object.keys(translated)) {
+  if (!projects.some(p => p.id === id)) errors.push(`le roman « ${id} », déjà traduit, a disparu de data/projects.json`);
+}
 
 const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 // "Chapitre 42 : Revirement (4)" -> { arc: "revirement", ep: 4 } ; sans "(n)" -> ep null
@@ -132,6 +138,23 @@ for (const p of projects) {
   for (const c of sorted) {
     if (c.status === 'done' && (c.createdAt || '') >= RACCORD_SINCE && !(c.raccord || '').trim()) {
       report(c.number, 'champ « raccord » absent : décrire en une phrase comment le début de ce chapitre enchaîne sur la fin du précédent (AGENTS.md, « Ordre des chapitres »)');
+    }
+  }
+
+  // Perte de texte : chaque paragraphe VO a sa traduction (sans exception possible dans chapter-checks-allow.json)
+  for (const c of sorted) {
+    if (c.status !== 'done' || isSummary(c)) continue;
+    const { errors: lost, suspects } = checkTranslation(c);
+    const where = f => `[${p.name}] ch. ${c.number}${f.vo ? `, paragraphe ${f.vo}` : ''} : ${f.message}`;
+    errors.push(...lost.slice(0, 5).map(where));
+    if (lost.length > 5) errors.push(`[${p.name}] ch. ${c.number} : et ${lost.length - 5} autre(s) paragraphe(s) en défaut`);
+    if (!inRanges(translated[p.id], c.number)) errors.push(`[${p.name}] ch. ${c.number} : traduit mais absent de scripts/translated-chapters.json (enregistrer avec « npm run chapitre »)`);
+    if (process.argv.includes('--suspects')) warnings.push(...suspects.map(where));
+  }
+  // Traductions terminées qui auraient disparu (chapitre supprimé, vidé ou remis en attente)
+  for (const [from, to] of translated[p.id] || []) {
+    for (let n = from; n <= to; n++) {
+      if (!sorted.some(c => c.number === n && c.status === 'done')) errors.push(`[${p.name}] ch. ${n} : sa traduction terminée a disparu, la restaurer depuis git ou data/backups`);
     }
   }
 

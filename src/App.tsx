@@ -331,12 +331,12 @@ export default function App() {
       });
   }, []);
 
-  const saveToStorage = (updatedProjects: WebnovelProject[]) => {
+  const saveToStorage = (updatedProjects: WebnovelProject[], deletion = false) => {
     setProjects(updatedProjects);
     localStorage.setItem("novel_translator_projects", JSON.stringify(updatedProjects));
     
-    // Save to server's projects.json disk
-    fetch("/api/projects", {
+    // Save to server's projects.json disk (le serveur refuse d'effacer une traduction terminée, sauf suppression confirmée)
+    fetch(`/api/projects${deletion ? "?deletion=1" : ""}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(updatedProjects)
@@ -345,6 +345,7 @@ export default function App() {
     .then(data => {
       if (!data.success) {
         console.error("Failed saving to disk file:", data.error);
+        alert(data.error);
       }
     })
     .catch(err => {
@@ -374,7 +375,7 @@ export default function App() {
 
     if (window.confirm(`Voulez-vous vraiment supprimer définitivement le Roman "${currentProj.name}" et tous ses termes de lore ainsi que ses chapitres ?`)) {
       const updated = projects.filter(p => p.id !== projectId);
-      saveToStorage(updated);
+      saveToStorage(updated, true);
       
       const nextProj = updated[0];
       setSelectedProjectId(nextProj.id);
@@ -402,7 +403,7 @@ export default function App() {
         }
         return p;
       });
-      saveToStorage(updated);
+      saveToStorage(updated, true);
 
       // Auto select first chapter if any are left
       const targetProj = updated.find(p => p.id === selectedProjectId);
@@ -585,7 +586,10 @@ export default function App() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(finalProjects)
-        }).catch(err => console.error("Disk save failure:", err));
+        })
+          .then(r => r.json())
+          .then(saved => { if (!saved.success) alert(saved.error); })
+          .catch(err => console.error("Disk save failure:", err));
 
         return finalProjects;
       });

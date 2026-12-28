@@ -27,6 +27,9 @@ export interface Chapter {
   // que la VO a publié en retard. Son numéro VO reste dans `sourceNumber`.
   sourceNumber?: number;
   sourceTitle?: string; // titre VO d'origine, jamais écrasé par la traduction
+  raccord?: string;     // comment le début enchaîne sur la fin du chapitre précédent
+  // Paragraphes fusionnés ou coupés par la traduction : [index VO, nb VO, nb VF] (src/translation-check.js)
+  alignment?: [number, number, number][];
   orderNote?: string;   // pourquoi le chapitre n'est pas à sa place VO
 }
 
