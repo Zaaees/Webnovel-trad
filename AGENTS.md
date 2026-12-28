@@ -11,8 +11,14 @@ L'utilisateur peut interagir avec vous de deux manières dans ce chat : la tradu
 
 Vous devez suivre scrupuleusement la procédure ci-dessous :
 
-### 1. Chargement des données
-- Appelez `view_file` sur `/data/projects.json` pour lire le contenu actuel des projets.
+### 1. Outil obligatoire : un chapitre à la fois
+**N'ouvrez pas et ne réécrivez jamais `data/projects.json` à la main pour traduire** : c'est ainsi que des traductions terminées ont été effacées. Tout passe par `npm run chapitre` :
+1. `npm run chapitre -- prochains <projet> [nombre]` liste les prochains chapitres à traduire, dans l'ordre.
+2. `npm run chapitre -- preparer <projet> <numéro>` écrit `data/travail/<projet>/<numéro>.md` (VO avec paragraphes numérotés, fin du chapitre précédent, début du suivant, seuls termes du glossaire présents dans le chapitre) et un modèle `<numéro>.fr.txt`.
+3. Remplissez `<numéro>.fr.txt` : `TITRE`, `RACCORD`, la traduction de chaque paragraphe derrière son numéro `[n]`, puis les nouveaux termes sous `GLOSSAIRE` (`terme VO => traduction | note`). **Un paragraphe VO = un paragraphe VF** : ne fusionnez, ne coupez et ne renumérotez rien. Ne touchez pas à la ligne `SOURCE`.
+4. `npm run chapitre -- enregistrer <projet> <numéro>` contrôle le fichier, copie l'ancien état du chapitre dans `data/backups/chapitres/`, puis n'écrit que ce chapitre. Il refuse d'enregistrer si un paragraphe est vide, manquant, amputé ou resté en anglais, si la VO a changé ou si le chapitre est déjà traduit.
+- Un paragraphe signalé « phrase manquante ? » se compare à la VO : complétez-le. N'utilisez `--relu <n>` qu'après avoir vérifié que tout y est.
+- `--remplacer` écrase une traduction terminée : **seulement si l'utilisateur l'a demandé** pour ce chapitre.
 
 ### 2. Analyse des cibles
 - Identifiez quel(s) chapitre(s) traduire :
@@ -40,8 +46,8 @@ Exécutez ce pipeline pour chaque chapitre de manière extrêmement méticuleuse
 #### Étape Préliminaire -2 : Raccord avec le chapitre précédent (OBLIGATOIRE)
 - Lisez les derniers paragraphes du chapitre précédent (dans l'ordre de `number`) et les premiers paragraphes du chapitre à traduire.
 - Le début doit enchaîner sur la fin : même scène, ou transition explicable (« Pendant ce temps… », ellipse, changement de point de vue annoncé).
-- Si le début semble plutôt enchaîner sur un **autre** chapitre (ex. le suivant), les chapitres sont inversés ou mal placés : **arrêtez-vous**, n'en traduisez aucun, et corrigez l'ordre (voir « Ordre des chapitres ») ou signalez-le à l'utilisateur. Cas réel : DG 49 et 50, publiés inversés par la VO elle-même.
-- Résumez ce raccord en une phrase : elle ira dans le champ `raccord` du chapitre (ex. « Le 48 finit quand Yum Gisub salue Hojung ; le 49 reprend sur ce salut, doublé d'un message télépathique. »).
+- Si le début semble plutôt enchaîner sur un **autre** chapitre (ex. le suivant), les chapitres sont inversés ou mal placés : **arrêtez-vous**, n'en traduisez aucun, et corrigez l'ordre (voir « Ordre des chapitres ») ou signalez-le à l'utilisateur. Cas réel : dans l'ancienne VO de Descent of the Demon God, les épisodes 49 et 50 étaient publiés inversés.
+- Résumez ce raccord en une phrase, à écrire sur la ligne `RACCORD` (ex. « Le 48 finit quand Yum Gisub salue Hojung ; le 49 reprend sur ce salut, doublé d'un message télépathique. »).
 
 #### Étape Préliminaire -1 : Traduction Littéraire du Titre
 - Prenez le titre de chapitre original et traduisez-le en français de la façon la plus naturelle et fluide possible, en veillant à respecter le glossaire s'il contient des termes appropriés.
@@ -51,7 +57,7 @@ Exécutez ce pipeline pour chaque chapitre de manière extrêmement méticuleuse
 - S'il y a des termes pertinents (ne prenez pas de vocabulaire générique), proposez pour chacun :
   - Sa traduction française la plus élégante et contextualisée.
   - Sa définition/note de lore courte.
-- Ajoutez immédiatement ces nouveaux termes découverts au tableau `glossary` du projet sous des IDs auto-générés uniques (par exemple `"g-auto-..."`), de sorte que la sauvegarde finale préserve et enregistre ces nouveaux termes de lore sur le disque.
+- Écrivez ces nouveaux termes sous `GLOSSAIRE` dans le `.fr.txt` : l'enregistrement les ajoute au projet, sans jamais modifier un terme existant.
 
 #### Étape Préliminaire : Cartographie du Glossaire (Sourcing & Matching)
 - Avant d'entamer la traduction physique du texte, examinez attentivement le texte original et le glossaire enrichi (anciens termes + nouveaux termes détectés).
@@ -65,6 +71,7 @@ Exécutez ce pipeline pour chaque chapitre de manière extrêmement méticuleuse
 - Gardez la mise en page, les sémantiques et la ponctuation d'origine.
 
 #### Étape B : Alignement, Contrôle d'Intégrité & Anti-Troncature OBLIGATOIRE
+- **Contrôle paragraphe par paragraphe (fait par `enregistrer`, bloquant)** : chaque `[n]` est comparé au paragraphe VO de même numéro. C'est ce contrôle qui fait foi ; les points suivants restent à relire vous-même, car un script ne voit pas une demi-phrase oubliée.
 - **Contrôle du Ratio de Longueur (Strict >= 85%)** :
   - Calculez la longueur en caractères du texte original (`len(originalText)`) et du texte traduit (`len(translatedText)`).
   - La version traduite en français doit obligatoirement représenter **au moins 85% du volume de caractères d'origine**. Si le ratio est inférieur à 0,85 (ex: 50% ou 30%), **LE CHAPITRE EST TRONQUÉ ET CONSIDÉRÉ COMME ÉCHOUÉ**.
@@ -81,22 +88,15 @@ Exécutez ce pipeline pour chaque chapitre de manière extrêmement méticuleuse
 - Assurez-vous d'incorporer les expressions de dialogue naturelles en français.
 - Vérifiez une dernière fois que le texte poli final respecte toujours la règle d'intégrité de volume (>= 85%).
 
-### 4. Écriture et Sauvegarde de la Traduction et de l'Enrichment
-- Mettez à jour chaque chapitre traduit dans l'arbre JSON de `/data/projects.json` :
-  - `status`: `"done"` (uniquement si les vérifications de l'Étape B sont toutes validées avec succès)
-  - `title`: "Le titre traduit à l'Étape -1"
-  - `draftText`: "Le texte de l'étape A..."
-  - `validationNotes`: "Rapport précis d'alignement avec métriques (ex: Ratio VO/VF: 110%, 65 paragraphes vérifiés)..."
-  - `translatedText`: "Le texte poli de l'étape C..."
-  - `raccord`: "La phrase de l'Étape Préliminaire -2 (comment ce chapitre enchaîne sur la fin du précédent)". **Obligatoire** : `npm run check:chapters` refuse tout chapitre traduit sans ce champ (chapitres créés à partir du 2026-12-14).
-- Mettez à jour également le tableau `glossary` du projet avec les nouveaux termes de lore déduits à l'Étape Préliminaire 0.
-- Utilisez `create_file` avec `Overwrite: true` pour réécrire les fichiers `/data/projects.json` et `/public/data/projects.json` avec le JSON formaté mis à jour afin d'assurer la synchronisation et l'affichage dans l'application.
-- **CRITICAL**: Veillez à ne détruire aucun autre projet ou chapitre existant dans le fichier JSON lors de la réécriture ! Préservez l'intégralité du fichier.
+### 4. Sauvegarde
+- Lancez `npm run chapitre -- enregistrer <projet> <numéro>` après chaque chapitre, avant de commencer le suivant. Il met à jour le statut, le titre, `translatedText`, `raccord`, `validationNotes`, le glossaire, les deux copies de `projects.json`, `scripts/translated-chapters.json` et les trous annoncés dans le sommaire.
+- S'il refuse, corrigez le `.fr.txt` et relancez. Ne contournez jamais un refus en modifiant le JSON.
+- `scripts/translated-chapters.json` liste les traductions terminées : `npm run check:chapters` bloque la publication si l'une d'elles disparaît. N'en retirez un numéro que si l'utilisateur demande de supprimer cette traduction.
 
 ### 4.1 Synchronisation et Push Automatique sur GitHub OBLIGATOIRE
 - Dès que la sauvegarde locale des fichiers JSON est terminée avec succès :
   - Exécutez `npm run check:chapters` (vérification de l'ordre des chapitres, voir « Ordre des chapitres » ci-dessous). **S'il signale une anomalie, ne poussez pas** : corrigez l'ordre ou signalez-la à l'utilisateur.
-  - Exécutez `git add data/projects.json public/data/projects.json public/data/toc`
+  - Exécutez `git add data/projects.json public/data/projects.json public/data/toc scripts/translated-chapters.json`
   - Effectuez un commit Git avec un message descriptif (ex: `feat: translate chapters <ids> and update lore glossary`)
   - Exécutez `git push origin main` pour publier immédiatement et automatiquement les modifications sur le dépôt distant GitHub.
 
@@ -119,17 +119,17 @@ Exécutez ce pipeline pour chaque chapitre de manière extrêmement méticuleuse
 - Le calcul est dans `src/completeness.js` (partagé avec la liseuse), ses tests se lancent avec `npm test`.
 
 ### 7. Ordre des chapitres (OBLIGATOIRE, à chaque extraction et à chaque lot traduit)
-Le traducteur de la VO publie parfois un chapitre en retard. Exemple réel : dans Descent of the Demon God, les épisodes « Turn over (1) à (3) » avaient été oubliés après le chapitre 41 et ont été mis en ligne au chapitre 128 (« uploading missing chapters »). Traduits à leur numéro VO, ils sont restés plus de 80 chapitres trop loin.
+Le traducteur de la VO publie parfois un chapitre en retard. Exemple réel : dans l'ancienne VO de Descent of the Demon God (remplacée depuis par la numérotation officielle), les épisodes « Turn over (1) à (3) » avaient été oubliés après le chapitre 41 et ont été mis en ligne au chapitre 128 (« uploading missing chapters »). Traduits à leur numéro VO, ils sont restés plus de 80 chapitres trop loin.
 - **Continuité des arcs** : un titre « Arc (n) » doit suivre directement « Arc (n-1) ». Si « Revirement (4) » suit « Offre de recrutement (13) », il manque des épisodes : cherchez-les plus loin dans la VO avant de traduire.
 - **Mentions de la VO** : tout titre ou début de chapitre VO contenant « missing chapters », « uploading missing », « forgot to upload », « out of order »… signale un chapitre hors de sa place.
 - **Raccord des scènes** : la dernière scène d'un chapitre doit se raccorder au début du suivant. Un saut de scène inexpliqué est un signal d'alerte. Exemple réel : la VO de Descent of the Demon God a publié les épisodes 49 et 50 inversés (le 48 finit quand Yum Gisub salue Hojung, et c'est le 50 de la VO qui reprend ce salut). `npm run check:chapters` compare automatiquement chaque fin de chapitre au début du suivant (mots rares communs, VO et VF) et signale deux chapitres voisins qui se raccordent mieux dans l'ordre inverse. Si, après relecture, l'ordre est bon (faux positif), documentez-le dans `scripts/chapter-checks-allow.json` avec la clé `"raccord <n>-<m>"` et ce que vous avez vérifié.
-- **Chapitres inversés** : échangez seulement leur `number` et leur `title` ; chacun garde son `id`, reçoit `sourceNumber` (numéro VO) et un `orderNote` qui explique l'échange (exemple : DG `dg-ch-50` rangé au 49, `dg-ch-49` rangé au 50).
+- **Chapitres inversés** : échangez seulement leur `number` et leur `title` ; chacun garde son `id`, reçoit `sourceNumber` (numéro VO) et un `orderNote` qui explique l'échange.
 - **Placement** : un chapitre publié en retard garde son `id` et son numéro VO dans `sourceNumber`, prend un `number` décimal qui le range à sa vraie place (ex. VO 128 → `41.1`, 129 → `41.2`), un titre « Chapitre 41.1 : … » et un `orderNote` expliquant le déplacement. Le tableau `chapters` reste trié par `number`. Ne renumérotez jamais les autres chapitres.
 - **Titre VO** : ne supprimez jamais `sourceTitle` (titre VO d'origine) lors de la traduction ; seul `title` est traduit.
 - **Vraie lacune de la VO** (épisode réellement sauté, texte continu) : gardez le numéro VO, ajoutez une note au chapitre et documentez l'exception dans `scripts/chapter-checks-allow.json` avec sa raison.
-- **Épisode absent de la source mais trouvé ailleurs** : s'il n'est pas possible d'en importer le texte, insérez un chapitre de résumé à sa place (`number` décimal, ex. `158.1`), avec `sourceNumber` = numéro de l'épisode, `sourceTitle`, un `orderNote` et un `translatedText` qui commence par « [Résumé] » et indique où lire le texte complet. Exemples : DG 158.1 et 163.1.
-- `scripts/extract-descent.js` lance la vérification automatiquement après chaque extraction, et le déploiement sur GitHub Pages est bloqué si elle échoue : un chapitre mal ordonné n'est jamais mis en ligne.
-- Lancez `npm run check:chapters` : il doit se terminer sans anomalie (lignes `ERR`) avant tout commit des données. Les lignes `ATT` (traduction anormalement courte, VO en doublon, VF qui déborde sur le chapitre suivant) ne bloquent pas mais doivent être vérifiées pour tout chapitre que vous venez de traduire.
+- **Épisode absent de la source mais trouvé ailleurs** : s'il n'est pas possible d'en importer le texte, insérez un chapitre de résumé à sa place (`number` décimal, ex. `158.1`), avec `sourceNumber` = numéro de l'épisode, `sourceTitle`, un `orderNote` et un `translatedText` qui commence par « [Résumé] » et indique où lire le texte complet.
+- Descent of the Demon God suit maintenant les numéros officiels de Webnovel (0 à 244). N'utilisez plus `scripts/extract-descent.js`, qui suit l'ancienne numérotation. Le déploiement sur GitHub Pages est bloqué si elle échoue : un chapitre mal ordonné n'est jamais mis en ligne.
+- Lancez `npm run check:chapters` : il doit se terminer sans anomalie (lignes `ERR`) avant tout commit des données. Il bloque aussi tout paragraphe manquant, amputé ou resté en anglais, et toute traduction terminée qui a disparu ; `node scripts/check-chapters.js --suspects` liste en plus les paragraphes où une phrase manque peut-être. Les lignes `ATT` (traduction anormalement courte, VO en doublon, VF qui déborde sur le chapitre suivant) ne bloquent pas mais doivent être vérifiées pour tout chapitre que vous venez de traduire.
 
 ---
 

@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
+import { lostTranslations } from "./src/translation-check.js";
 
 dotenv.config();
 
@@ -112,14 +113,17 @@ function loadProjects() {
     const raw = fs.readFileSync(PROJECTS_FILE, "utf-8");
     return JSON.parse(raw);
   } catch (e) {
+    // Ne jamais repartir des exemples : la sauvegarde suivante écraserait toutes les traductions.
     console.error("Error loading projects.json:", e);
-    return SEED_PROJECTS;
+    throw new Error("data/projects.json est illisible : le restaurer depuis git ou data/backups avant de continuer.");
   }
 }
 
 // Save project list to disk
 function saveProjects(data: any) {
-  fs.writeFileSync(PROJECTS_FILE, JSON.stringify(data, null, 2), "utf-8");
+  // Écrire à côté puis renommer : une coupure ne laisse pas un fichier à moitié écrit
+  fs.writeFileSync(`${PROJECTS_FILE}.tmp`, JSON.stringify(data, null, 2), "utf-8");
+  fs.renameSync(`${PROJECTS_FILE}.tmp`, PROJECTS_FILE);
   try {
     const publicDataDir = path.dirname(PUBLIC_PROJECTS_FILE);
     if (!fs.existsSync(publicDataDir)) {
@@ -133,11 +137,22 @@ function saveProjects(data: any) {
 
 // REST endpoints for data persistence
 app.get("/api/projects", (req, res) => {
-  res.json(loadProjects());
+  try {
+    res.json(loadProjects());
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
 });
 
-app.post("/api/projects", (req, res) => {
+app.post("/api/projects", (req, res): any => {
   try {
+    // Un onglet resté ouvert renvoie un ancien état : refuser s'il efface des traductions terminées.
+    // `?deletion=1` : suppression confirmée par l'utilisateur dans l'application.
+    const lost = req.query.deletion === "1" ? [] : lostTranslations(loadProjects(), req.body);
+    if (lost.length > 0) {
+      const shown = lost.slice(0, 5).join(" ; ") + (lost.length > 5 ? ` ; et ${lost.length - 5} autre(s)` : "");
+      return res.status(409).json({ success: false, error: `Enregistrement refusé : il effacerait des traductions terminées (${shown}). Rechargez la page.` });
+    }
     saveProjects(req.body);
     res.json({ success: true });
   } catch (err: any) {

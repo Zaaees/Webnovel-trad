@@ -10,7 +10,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "check:chapters": "node scripts/check-chapters.js",
-    "test": "node --test scripts/completeness.test.js"
+    "chapitre": "node scripts/chapitre.js",
+    "test": "node --test scripts/completeness.test.js scripts/translation-check.test.js scripts/chapitre.test.js"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
