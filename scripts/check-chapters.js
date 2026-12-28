@@ -1,4 +1,6 @@
-// Vérifie l'ordre et la cohérence des chapitres de chaque projet.
+// Vérifie l'ordre, la cohérence et la complétude des chapitres de chaque projet.
+// Complétude : comparaison au sommaire officiel public/data/toc/<id>.json (src/completeness.js) ; ces
+// anomalies-là n'ont pas d'exception dans chapter-checks-allow.json, un trou se comble ou se signale au lecteur.
 // Usage : node scripts/check-chapters.js   (ou npm run check:chapters)
 // Code de sortie 1 si une anomalie non documentée est trouvée.
 //
@@ -11,10 +13,12 @@
 import fs from 'fs';
 import path from 'path';
 import { continuityScores, SWAP_THRESHOLD } from './chapter-continuity.js';
+import { checkCompleteness } from '../src/completeness.js';
 
 const root = process.cwd();
 const DATA = path.join(root, 'data', 'projects.json');
 const PUBLIC = path.join(root, 'public', 'data', 'projects.json');
+const TOC_DIR = path.join(root, 'public', 'data', 'toc');
 const ALLOW = path.join(root, 'scripts', 'chapter-checks-allow.json');
 
 // Mentions typiques d'un chapitre publié hors de sa place par le traducteur de la VO.
@@ -56,6 +60,13 @@ for (const p of projects) {
     const reason = allow[p.id]?.[String(num)];
     (reason ? allowed : errors).push(`[${p.name}] ch. ${num} : ${msg}${reason ? ` (accepté : ${reason})` : ''}`);
   };
+
+  // Chapitres manquants : comparaison au sommaire officiel, jamais aux seuls chapitres voisins
+  const tocFile = path.join(TOC_DIR, `${p.id}.json`);
+  const toc = fs.existsSync(tocFile) ? JSON.parse(fs.readFileSync(tocFile, 'utf-8')) : null;
+  const completeness = checkCompleteness(chapters, toc);
+  errors.push(...completeness.errors.map(m => `[${p.name}] ${m}`));
+  warnings.push(...completeness.warnings.map(m => `[${p.name}] ${m}`));
 
   // Identifiants et numéros uniques
   const seenId = new Set(), seenNum = new Set();
@@ -152,7 +163,7 @@ for (const a of allowed) console.log('ok  ' + a);
 for (const w of warnings) console.log('ATT ' + w);
 for (const e of errors) console.log('ERR ' + e);
 if (errors.length) {
-  console.log(`\n${errors.length} anomalie(s). Corriger l'ordre (voir AGENTS.md, « Ordre des chapitres ») ou documenter une vraie exception dans scripts/chapter-checks-allow.json.`);
+  console.log(`\n${errors.length} anomalie(s). Voir AGENTS.md : « Complétude » pour un chapitre manquant ou non rattaché, « Ordre des chapitres » pour le reste (vraie exception d'ordre : scripts/chapter-checks-allow.json).`);
   process.exit(1);
 }
-console.log(`\nOrdre des chapitres vérifié : aucune anomalie (${projects.reduce((n, p) => n + p.chapters.length, 0)} chapitres).`);
+console.log(`\nOrdre et complétude des chapitres vérifiés : aucune anomalie non signalée (${projects.reduce((n, p) => n + p.chapters.length, 0)} chapitres).`);

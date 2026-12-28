@@ -21,7 +21,7 @@ Vous devez suivre scrupuleusement la procédure ci-dessous :
   - S'il s'agit de `all`, sélectionnez TOUS les chapitres dont le statut est `"pending"` ou `"failed"` dans le projet ciblé (ou actif).
   - S'il y a un ID unique, sélectionnez-le.
 - Si le projet ou un ID recherché n'est pas trouvé, expliquez l'erreur en affichant la liste des ID/projets valides disponibles.
-- **Avant de traduire quoi que ce soit**, lancez `npm run check:chapters`. S'il signale une anomalie (lignes `ERR`), réglez-la d'abord (voir « Ordre des chapitres ») : un chapitre mal placé se corrige avant d'être traduit.
+- **Avant de traduire quoi que ce soit**, vérifiez que le roman a son sommaire officiel (voir « Complétude ») et lancez `npm run check:chapters`. S'il signale une anomalie (lignes `ERR`), réglez-la d'abord (voir « Ordre des chapitres ») : un chapitre mal placé se corrige avant d'être traduit.
 
 ### 2.1 Exécution Séquentielle Obligatoire (Anti-Raccourci)
 - Pour garantir la **qualité et la fidélité littéraire maximales du 1er au dernier chapitre** :
@@ -96,7 +96,7 @@ Exécutez ce pipeline pour chaque chapitre de manière extrêmement méticuleuse
 ### 4.1 Synchronisation et Push Automatique sur GitHub OBLIGATOIRE
 - Dès que la sauvegarde locale des fichiers JSON est terminée avec succès :
   - Exécutez `npm run check:chapters` (vérification de l'ordre des chapitres, voir « Ordre des chapitres » ci-dessous). **S'il signale une anomalie, ne poussez pas** : corrigez l'ordre ou signalez-la à l'utilisateur.
-  - Exécutez `git add data/projects.json public/data/projects.json`
+  - Exécutez `git add data/projects.json public/data/projects.json public/data/toc`
   - Effectuez un commit Git avec un message descriptif (ex: `feat: translate chapters <ids> and update lore glossary`)
   - Exécutez `git push origin main` pour publier immédiatement et automatiquement les modifications sur le dépôt distant GitHub.
 
@@ -104,7 +104,21 @@ Exécutez ce pipeline pour chaque chapitre de manière extrêmement méticuleuse
 - Confirmez à l'utilisateur en français que la traduction conjointe du/des chapitre(s) (en mentionnant leurs nouveaux titres polis en français ainsi que le taux de complétude 100%) a été effectuée avec succès, enregistrée sur le disque, et automatiquement poussée sur le dépôt GitHub.
 - Invitez-le à **rafraîchir** ou **cliquer sur le chapitre** dans l'application web pour voir immédiatement le résultat s'afficher côte à côte !
 
-### 6. Ordre des chapitres (OBLIGATOIRE, à chaque extraction et à chaque lot traduit)
+### 6. Complétude (OBLIGATOIRE, priorité absolue de l'utilisateur)
+**Règle définitive : ne jamais laisser manquer un chapitre ou un passage sans que l'utilisateur en soit averti.** Comparer les chapitres entre eux ne suffit pas. Cas réel : wuxiaworld.eu a collé deux traductions de Descent of the Demon God au découpage différent ; sa numérotation continue (1 à 242, contre 244 épisodes officiels) a masqué 113 chapitres officiels absents entre le 178 et le 179.
+- **Avant d'extraire ou de traduire un roman**, créez `public/data/toc/<id-du-projet>.json` à partir du sommaire de l'éditeur officiel, jamais d'un autre site qui republie la même traduction :
+  - `source`, `url`, `checkedAt` (date de consultation) ;
+  - `episodeCount` et `episodeCountSource` : nombre d'épisodes selon une **seconde source indépendante** (ex. MangaUpdates) ;
+  - `entries` : tous les chapitres officiels `{ "n", "title" }`, sans trou ;
+  - `coverage` : quels chapitres locaux couvrent quels numéros officiels, `{ "chapters": [de, à], "official": [de, à], "count": nombre de chapitres locaux hors résumés, "evidence": "comment vous l'avez vérifié" }`. **Ouvrez réellement** le début et la fin de chaque plage pour les comparer ; ne déduisez jamais un rattachement de la seule numérotation ;
+  - `gaps` : trous connus et signalés, `{ "official": [de, à], "reason", "url" (où lire la suite) }`.
+- **Aucun sommaire fiable ?** Mettez seulement `"unverified": "raison"` (avec `source`, `url`, `checkedAt`). La liseuse affiche alors « Non vérifié ». N'écrivez jamais « complet » sans preuve.
+- **Un trou se comble ou se signale**, avant toute publication. Un trou déclaré dans `gaps` est annoncé au lecteur à l'endroit exact, et la lecture continue s'y arrête. Un résumé ne comble pas un trou, un chapitre extrait mais non traduit non plus.
+- **À chaque lot ajouté**, mettez à jour `coverage` (et `gaps`). `npm run check:chapters` refuse : un roman sans sommaire, un numéro officiel manquant non signalé, un chapitre non rattaché, une plage qui contient trop peu de texte, un nombre de chapitres qui change, et un saut durable de longueur (deux traductions collées).
+- **Interdit** : assouplir ces contrôles, inventer une preuve ou déclarer un trou pour faire passer la vérification sans prévenir l'utilisateur. Signalez-lui tout nouveau trou dans votre réponse.
+- Le calcul est dans `src/completeness.js` (partagé avec la liseuse), ses tests se lancent avec `npm test`.
+
+### 7. Ordre des chapitres (OBLIGATOIRE, à chaque extraction et à chaque lot traduit)
 Le traducteur de la VO publie parfois un chapitre en retard. Exemple réel : dans Descent of the Demon God, les épisodes « Turn over (1) à (3) » avaient été oubliés après le chapitre 41 et ont été mis en ligne au chapitre 128 (« uploading missing chapters »). Traduits à leur numéro VO, ils sont restés plus de 80 chapitres trop loin.
 - **Continuité des arcs** : un titre « Arc (n) » doit suivre directement « Arc (n-1) ». Si « Revirement (4) » suit « Offre de recrutement (13) », il manque des épisodes : cherchez-les plus loin dans la VO avant de traduire.
 - **Mentions de la VO** : tout titre ou début de chapitre VO contenant « missing chapters », « uploading missing », « forgot to upload », « out of order »… signale un chapitre hors de sa place.

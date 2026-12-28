@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, Type, Compass, Sparkles, Check, Maximize2, Minimize2, Pause, Play } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Type, Compass, Sparkles, Check, Maximize2, Minimize2, Pause, Play, AlertTriangle } from "lucide-react";
 import { WebnovelProject, Chapter } from "../types";
+import { computeCompleteness, type Completeness, type Gap, type Toc } from "../completeness.js";
 
 type ReaderTheme = "parchment" | "sepia" | "paper" | "darkwood";
 type LightTheme = Exclude<ReaderTheme, "darkwood">;
@@ -168,7 +169,45 @@ const ChapterSection = React.memo(function ChapterSection({ chapter: ch, isFirst
   );
 });
 
+function completenessLabel(c: Completeness): string {
+  const missing = c.gaps.reduce((sum, g) => sum + g.count, 0);
+  switch (c.state) {
+    case "complete":
+      return "Complet : aucun chapitre officiel ne manque.";
+    case "partial":
+      return `Aucun trou jusqu'au chapitre officiel ${c.lastOfficial}, la suite n'est pas encore traduite.`;
+    case "gaps":
+      return missing > 1 ? `${missing} chapitres officiels manquent.` : "1 chapitre officiel manque.";
+    default:
+      return "Non vérifié : il manque peut-être des chapitres.";
+  }
+}
+
+// Missing chapters, told where they are missing. Plain text inside the <article>, so Read Aloud says it too:
+// someone listening with the screen locked must hear that the story skips ahead.
+const GapNotice: React.FC<{ gap: Gap; toc: Toc }> = ({ gap, toc }) => {
+  const [from, to] = gap.official;
+  const url = gap.declared?.url || toc.url;
+  return (
+    <aside data-gap-notice className="my-10 p-5 lg:p-6 rounded-2xl border-2 border-amber-700/50 bg-amber-500/10 font-sans text-[0.8em] leading-snug space-y-3">
+      <p className="font-bold">
+        Attention, {gap.count > 1 ? `il manque ${gap.count} chapitres` : "il manque un chapitre"} ici.
+      </p>
+      <p>
+        {from === to ? `Le chapitre officiel ${from} n'est pas` : `Les chapitres officiels ${from} à ${to} ne sont pas`} dans la liseuse
+        {gap.before !== null ? ` : le chapitre ${gap.before} reprend l'histoire après ce trou.` : "."}
+      </p>
+      {url && (
+        <a href={url} target="_blank" rel="noreferrer" className="inline-block underline font-bold py-2">
+          Lire les chapitres manquants à la source officielle
+        </a>
+      )}
+    </aside>
+  );
+};
+
 interface BookReaderProps {
+  toc: Toc | null | undefined; // undefined while loading
   projects: WebnovelProject[];
   selectedProjectId: string;
   onSelectProject: (id: string) => void;
@@ -181,6 +220,7 @@ interface BookReaderProps {
 }
 
 export default function BookReader({
+  toc,
   projects,
   selectedProjectId,
   onSelectProject,
@@ -506,7 +546,20 @@ export default function BookReader({
 
   // Pagination: the page shows the opened chapter, plus the following ones in continuous reading
   const currentIndex = sortedChapters.findIndex((c) => c.id === activeChapterId);
-  const pageChapters = currentIndex >= 0 ? sortedChapters.slice(currentIndex, currentIndex + 1 + pageChapterCount) : [];
+  // Chapters missing from the reader, by comparison with the official table of contents
+  const completeness = React.useMemo(
+    () => (activeProject && toc !== undefined ? computeCompleteness(activeProject.chapters, toc) : null),
+    [activeProject, toc]
+  );
+  const gapBefore = (id: string) => completeness?.gaps.find((g) => g.before !== null && sortedChapters.find((c) => c.number === g.before)?.id === id);
+  // Continuous reading stops at missing chapters: going past them must be a choice, even when listening
+  const following = sortedChapters.slice(currentIndex + 1, currentIndex + 1 + pageChapterCount);
+  const stopAt = following.findIndex((c) => gapBefore(c.id));
+  const pageChapters = currentIndex >= 0 ? [sortedChapters[currentIndex], ...(stopAt >= 0 ? following.slice(0, stopAt) : following)] : [];
+  const lastOnPage = pageChapters[pageChapters.length - 1];
+  const afterPage = lastOnPage ? sortedChapters[sortedChapters.indexOf(lastOnPage) + 1] : undefined;
+  const gapAtStart = pageChapters.length ? gapBefore(pageChapters[0].id) : undefined;
+  const gapAtEnd = afterPage ? gapBefore(afterPage.id) : undefined;
   // The chapter being read right now (differs from the opened one once continuous reading moves on)
   const currentChapter = pageChapters.find((c) => c.id === visibleChapterId) || activeChapter;
   // Previous / next are counted from the chapter being read, not from the one the page was opened on
@@ -946,6 +999,25 @@ export default function BookReader({
             )}
           </div>
 
+          {completeness && sortedChapters.length > 0 && (
+            <div data-completeness={completeness.state} className={`flex items-start gap-2 p-3 rounded-xl border text-base lg:text-[11px] leading-snug ${
+              completeness.state === "complete"
+                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-400"
+                : "bg-amber-500/10 border-amber-600/40 text-amber-900 dark:text-amber-300"
+            }`}>
+              {completeness.state === "complete" ? <Check className="w-5 h-5 lg:w-3.5 lg:h-3.5 shrink-0 mt-0.5" /> : <AlertTriangle className="w-5 h-5 lg:w-3.5 lg:h-3.5 shrink-0 mt-0.5" />}
+              <div>
+                <div className="font-bold">{completenessLabel(completeness)}</div>
+                {completeness.summaries.length > 0 && (
+                  <div>{completeness.summaries.length > 1 ? `${completeness.summaries.length} passages remplacés` : "1 passage remplacé"} par un résumé (ch. {completeness.summaries.join(", ")}).</div>
+                )}
+                {toc?.checkedAt && completeness.state !== "unverified" && (
+                  <div className="opacity-80">Comparé au sommaire officiel le {new Date(toc.checkedAt).toLocaleDateString("fr-FR", { timeZone: "UTC" })}.</div>
+                )}
+              </div>
+            </div>
+          )}
+
           <div ref={chapterListRef} className="relative flex-1 overflow-y-auto space-y-1.5 pr-1 max-h-[65vh] lg:max-h-[500px]">
             {sortedChapters.length === 0 ? (
               <div className="text-center py-10 flex flex-col items-center gap-2 text-stone-400 dark:text-stone-500">
@@ -958,9 +1030,16 @@ export default function BookReader({
             ) : (
               sortedChapters.map((ch) => {
                 const isActive = ch.id === currentChapter?.id;
+                const gap = gapBefore(ch.id);
                 return (
+                  <React.Fragment key={ch.id}>
+                  {gap && (
+                    <div data-gap-row className="flex items-center gap-2 p-5 lg:p-3 rounded-xl border border-dashed border-amber-600/60 bg-amber-500/10 text-amber-900 dark:text-amber-300 text-base lg:text-xs font-bold">
+                      <AlertTriangle className="w-5 h-5 lg:w-3.5 lg:h-3.5 shrink-0" />
+                      <span>{gap.count > 1 ? `${gap.count} chapitres manquants ici` : "1 chapitre manquant ici"}</span>
+                    </div>
+                  )}
                   <button
-                    key={ch.id}
                     data-active-chapter={isActive ? "true" : undefined}
                     onClick={() => openChapter(ch.id)}
                     className={`w-full text-left p-5 lg:p-3 rounded-xl border text-base lg:text-xs font-sans transition-all flex items-center justify-between gap-2 cursor-pointer ${
@@ -986,6 +1065,7 @@ export default function BookReader({
                       <Check className="w-3.5 h-3.5 text-amber-700 dark:text-amber-500 flex-shrink-0" />
                     )}
                   </button>
+                  </React.Fragment>
                 );
               })
             )}
@@ -1183,6 +1263,8 @@ export default function BookReader({
                 {/* Title and narrative text of every chapter on the page live in one <article>, so Read Aloud
                     reads them in a row; one <section> per chapter */}
                 <article ref={articleRef} lang="fr" className="flex-1 flex flex-col" onClick={onArticleClick}>
+                  {/* Not repeated when listening resumes in the middle of that chapter */}
+                  {toc && gapAtStart && listenStart?.chapterId !== pageChapters[0].id && <GapNotice gap={gapAtStart} toc={toc} />}
                   {pageChapters.map((ch, chapterIndex) => (
                     <ChapterSection
                       key={ch.id}
@@ -1195,6 +1277,7 @@ export default function BookReader({
                       onShowChapterStart={showChapterStart}
                     />
                   ))}
+                  {toc && gapAtEnd && <GapNotice gap={gapAtEnd} toc={toc} />}
                 </article>
 
                 {/* Bottom Paginated Navigation UI */}

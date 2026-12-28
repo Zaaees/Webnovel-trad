@@ -8,6 +8,7 @@ import ProjectManager from "./components/ProjectManager";
 import GlossaryPanel from "./components/GlossaryPanel";
 import ChapterWorkspace from "./components/ChapterWorkspace";
 import BookReader from "./components/BookReader";
+import type { Toc } from "./completeness.js";
 
 // PRESETS RESTORATION SEEDS
 const SEED_PROJECTS: WebnovelProject[] = [
@@ -231,6 +232,23 @@ export default function App() {
     navigator.serviceWorker.addEventListener("message", onMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
   }, []);
+
+  // Official table of contents of the open novel: the reader compares its chapters to it to warn about missing ones.
+  // Not found or not loaded: the reader says "not verified", never "complete"
+  const [tocs, setTocs] = useState<Record<string, Toc | null>>({});
+  useEffect(() => {
+    if (!selectedProjectId || !projectsLoaded) return;
+    let cancelled = false;
+    fetch(`data/toc/${encodeURIComponent(selectedProjectId)}.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+      .then((toc) => {
+        if (!cancelled) setTocs((prev) => ({ ...prev, [selectedProjectId]: toc }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedProjectId, projectsLoaded]);
 
   // Update browser tab/window title for cleaner bookmarking
   useEffect(() => {
@@ -779,6 +797,7 @@ export default function App() {
           /* LECTURE SECTION: Dedicated physical book simulation */
           <div className="animate-fadeIn w-full flex-1 flex flex-col">
             <BookReader
+              toc={tocs[selectedProjectId]}
               projects={projects}
               selectedProjectId={selectedProjectId}
               onSelectProject={(id) => {
