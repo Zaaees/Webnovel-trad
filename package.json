@@ -11,7 +11,8 @@
     "lint": "tsc --noEmit",
     "check:chapters": "node scripts/check-chapters.js",
     "chapitre": "node scripts/chapitre.js",
-    "test": "node --test scripts/completeness.test.js scripts/translation-check.test.js scripts/chapitre.test.js"
+    "relire": "node scripts/relire.js",
+    "test": "node --test scripts/completeness.test.js scripts/translation-check.test.js scripts/chapitre.test.js scripts/chaine/chaine.test.js"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
