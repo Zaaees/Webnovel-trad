@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extracteur de chapitres</title>
+<style>
+:root { color-scheme: light dark; --fond:#e9eef1; --papier:#fff; --encre:#16262e; --doux:#51646d; --trait:#c4d0d6; --accent:#0a5c66; --sur-accent:#fff; --alerte:#a8261c; --alerte-fond:#fbe9e6; --avis:#7a5200; --avis-fond:#fbf1d9; --ok:#22643a; --ok-fond:#e2f2e6; }
+@media (prefers-color-scheme: dark) { :root { --fond:#12201f; --papier:#1a2b2b; --encre:#e3ecea; --doux:#9db3b0; --trait:#37504e; --accent:#7fd0cb; --sur-accent:#0d2423; --alerte:#ffb1a6; --alerte-fond:#47211d; --avis:#f1cd84; --avis-fond:#3d3115; --ok:#a4ddb3; --ok-fond:#1c3d29; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--encre); font: 16px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 32px 20px 160px; }
+h1 { font-size: 30px; line-height: 1.2; font-weight: 650; margin: 0 0 6px; letter-spacing: -.01em; }
+h2 { font-size: 21px; margin: 0 0 12px; line-height: 1.3; }
+h3 { font-size: 16px; margin: 20px 0 6px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+.doux { color: var(--doux); font-size: 14.5px; }
+section { background: var(--papier); border-radius: 4px 14px 14px 4px; border-left: 5px solid var(--accent); padding: 22px 24px 24px; margin-top: 24px; }
+label { display: block; font-weight: 600; margin: 14px 0 4px; }
+label.ligne { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+label.ligne input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+input, select, textarea { font: inherit; color: inherit; background: var(--fond); border: 1px solid var(--doux); border-radius: 6px; padding: 9px 11px; width: 100%; }
+input[type=checkbox] { accent-color: var(--accent); }
+.cote { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 18px; align-items: end; }
+button { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 18px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--sur-accent); cursor: pointer; margin: 16px 10px 0 0; }
+button.second { background: transparent; color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); overflow-wrap: anywhere; }
+.msg { padding: 9px 13px; border-radius: 6px; margin: 8px 0; overflow-wrap: anywhere; }
+.msg.bloquant { background: var(--alerte-fond); color: var(--alerte); }
+.msg.attention { background: var(--avis-fond); color: var(--avis); }
+.msg.bon { background: var(--ok-fond); color: var(--ok); }
+.extrait { white-space: pre-line; font-family: Georgia, serif; border-left: 2px solid var(--trait); padding-left: 14px; margin: 8px 0; overflow-wrap: anywhere; }
+details { margin: 10px 0; } summary { cursor: pointer; min-height: 32px; overflow-wrap: anywhere; }
+.tranche { display: flex; align-items: flex-end; gap: 1px; height: 84px; margin: 14px 0 4px; border-bottom: 2px solid var(--encre); overflow: hidden; }
+.tranche i { flex: 1 1 0; min-width: 1px; max-width: 16px; background: var(--accent); }
+.tranche i.trou { background: repeating-linear-gradient(135deg, var(--alerte) 0 3px, transparent 3px 7px); height: 100%; flex: 0 0 12px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13.5px/1.5 Consolas, monospace; max-height: 320px; overflow: auto; background: var(--fond); padding: 12px; border-radius: 6px; }
+#barre { position: fixed; inset: auto 0 0 0; background: var(--encre); color: var(--papier); padding: 14px 20px; display: flex; gap: 16px; align-items: center; justify-content: center; }
+#barre button { margin: 0; background: var(--papier); color: var(--encre); border-color: var(--papier); }
+#barre span { max-width: 640px; flex: 1; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Extracteur de chapitres</h1>
+  <p class="doux">L'IA de ton PC apprend comment un site range ses chapitres, une seule fois. Ensuite un programme simple les copie et vérifie qu'il n'en manque aucun.</p>
+
+  <section id="s-ia"><h2>L'IA locale</h2><div id="ia">Recherche d'Ollama…</div></section>
+
+  <section id="s-nouveau">
+    <h2>Nouveau roman</h2>
+    <form id="f-etude">
+      <label for="depart">Adresse du premier chapitre à extraire</label>
+      <input id="depart" type="url" required placeholder="https://…" autocomplete="off">
+      <p class="doux">L'adresse d'un chapitre, pas celle de la page du roman.</p>
+      <button>Étudier le site</button>
+    </form>
+    <div id="etude"></div>
+  </section>
+
+  <section id="s-romans"><h2>Romans extraits</h2><div id="romans"></div></section>
+  <div id="resultat"></div>
+</main>
+<div id="barre" role="status" hidden><span id="etape"></span><button id="arreter" type="button">Arrêter</button></div>
+
+<script>
+const $ = s => document.querySelector(s);
+// Tout ce qui vient des sites passe par textContent, jamais par innerHTML.
+function el(nom, attrs = {}, ...enfants) {
+  const e = document.createElement(nom);
+  for (const [k, v] of Object.entries(attrs)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v === true) e.setAttribute(k, ''); else if (v !== false && v != null) e.setAttribute(k, v);
+  e.append(...enfants.flat(Infinity).filter(x => x != null && x !== false));
+  return e;
+}
+const msg = (niveau, texte) => el('div', { class: `msg ${niveau}` }, texte);
+async function api(chemin, corps) {
+  let r;
+  try { r = await fetch(chemin, corps === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) }); }
+  catch { throw new Error('L\'extracteur est fermé. Relance Lancer-extracteur.bat puis recharge cette page.'); }
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.erreur);
+  return j;
+}
+let etat, modele = localStorage.getItem('modele') ?? undefined, derniere = null;
+
+async function agir(chemin, corps, ou) {
+  ou.querySelectorAll(':scope > .msg.bloquant.action').forEach(x => x.remove());
+  const rater = m => { const e = msg('bloquant', m); e.classList.add('action'); ou.append(e); e.scrollIntoView({ block: 'nearest' }); };
+  try { await api(chemin, corps); await suivre(rater); } catch (e) { rater(e.message); }
+}
+async function suivre(rater) {
+  document.querySelectorAll('main button').forEach(b => { b.disabled = true; });
+  $('#barre').hidden = false;
+  try {
+    for (;;) {
+      const t = await api('/api/tache');
+      const s = Math.round((Date.now() - t.depuis) / 1000);
+      $('#etape').textContent = `${t.message}${s > 5 ? ` (${s < 90 ? s + ' s' : Math.round(s / 60) + ' min'})` : ''}`;
+      if (!t.encours) {
+        await charger();
+        if (t.erreur) rater(t.erreur); else afficher(t.resultat);
+        return;
+      }
+      await new Promise(r => setTimeout(r, 700));
+    }
+  } finally {
+    $('#barre').hidden = true;
+    document.querySelectorAll('main button').forEach(b => { b.disabled = false; });
+  }
+}
+$('#arreter').onclick = () => api('/api/arreter', {}).catch(() => {});
+
+function montrerIA() {
+  const { ia } = etat, d = $('#ia');
+  const m = ia.materiel;
+  const pc = `Ton PC : ${m.nom ? `${m.nom}, ${m.vram} Go de mémoire vidéo, ` : ''}${m.ram} Go de mémoire vive.`;
+  if (!ia.active) {
+    modele = '';
+    d.replaceChildren(
+      el('p', {}, 'Ollama n\'est pas lancé. C\'est le programme gratuit qui fait tourner l\'IA sur ton PC.'),
+      el('p', {}, 'Installe-le depuis ', el('a', { href: 'https://ollama.com/download/windows', target: '_blank', rel: 'noreferrer' }, 'ollama.com'), ', puis clique sur « Vérifier de nouveau ».'),
+      el('p', { class: 'doux' }, pc, ' Sans IA, l\'extracteur devine la mise en page tout seul. Cela suffit pour les sites simples.'),
+      el('button', { class: 'second', type: 'button', onclick: charger }, 'Vérifier de nouveau'));
+    return;
+  }
+  if (!ia.modeles.includes(modele) && modele !== '') modele = ia.modeles.find(x => x === ia.conseil) ?? ia.modeles.find(x => ia.choix.some(c => c.nom === x)) ?? ia.modeles[0] ?? '';
+  if (modele === '' && ia.modeles.length && !localStorage.getItem('modele-choisi')) modele = ia.modeles.includes(ia.conseil) ? ia.conseil : ia.modeles[0];
+  const manque = ia.choix.find(c => c.nom === ia.conseil && !ia.modeles.includes(c.nom));
+  d.replaceChildren(...[
+    ia.modeles.length ? [el('label', { for: 'modele' }, 'Modèle utilisé'), el('select', { id: 'modele', onchange: e => { modele = e.target.value; localStorage.setItem('modele', modele); localStorage.setItem('modele-choisi', '1'); } },
+      ia.modeles.map(n => el('option', { value: n, selected: n === modele }, n)), el('option', { value: '', selected: modele === '' }, 'Sans IA'))] : [el('p', {}, 'Ollama est prêt, mais il n\'a encore aucun modèle.')],
+    manque ? el('button', { type: 'button', class: ia.modeles.length ? 'second' : null, onclick: () => agir('/api/modele', { nom: manque.nom }, $('#s-ia')) }, `Télécharger ${manque.nom} (${manque.taille})`) : null,
+    el('p', { class: 'doux', style: 'margin-top:12px' }, pc, manque ? ' C\'est le modèle conseillé pour lui.' : ''),
+  ].flat().filter(Boolean));
+}
+
+function tranche(chapitres) {
+  const max = Math.max(...chapitres.map(c => c.caracteres), 1), d = el('div', { class: 'tranche', role: 'img', 'aria-label': 'Longueur de chaque chapitre' });
+  let prec = null;
+  for (const c of chapitres) {
+    if (prec != null && c.numero != null && Math.ceil(c.numero) - Math.floor(prec) > 1) d.append(el('i', { class: 'trou', title: `Trou entre ${prec} et ${c.numero}` }));
+    const b = el('i', { title: `${c.titre} : ${c.caracteres} caractères` });
+    b.style.height = `${Math.max(3, c.caracteres / max * 100)}%`;
+    d.append(b); if (c.numero != null) prec = c.numero;
+  }
+  return [d, el('p', { class: 'doux' }, 'Une barre par chapitre, plus haute s\'il est plus long. Les hachures rouges marquent un trou.')];
+}
+
+function montrerRomans() {
+  const d = $('#romans');
+  if (!etat.romans.length) return d.replaceChildren(el('p', { class: 'doux' }, 'Rien pour l\'instant. Étudie un site ci-dessus pour commencer.'));
+  d.replaceChildren(...etat.romans.map(r => {
+    const bloquants = r.controles.filter(c => c.niveau === 'bloquant').length;
+    const zone = el('div');
+    const det = el('details', { id: `roman-${r.id}` }, el('summary', {}, el('strong', {}, r.nom), ` : ${r.chapitres} chapitre${r.chapitres > 1 ? 's' : ''}, ${bloquants ? `${bloquants} problème${bloquants > 1 ? 's' : ''}` : 'aucun problème trouvé'}`), zone);
+    det.addEventListener('toggle', async () => { if (det.open && !zone.childElementCount) await remplirRoman(r, zone); });
+    return det;
+  }));
+}
+async function remplirRoman(r, zone) {
+  const x = await api(`/api/roman?id=${encodeURIComponent(r.id)}`);
+  const bloque = x.controles.some(c => c.niveau === 'bloquant');
+  const champ = (id, texte, a = {}) => [el('label', { for: `${id}-${r.id}` }, texte), el('input', { id: `${id}-${r.id}`, ...a })];
+  const val = id => document.getElementById(`${id}-${r.id}`)?.value;
+  const cible = el('select', { id: `cible-${r.id}` }, el('option', { value: '' }, 'Un nouveau roman'), etat.projets.map(p => el('option', { value: p.id }, `${p.nom} (jusqu'au ${p.dernier})`)));
+  const neuf = el('div', {}, champ('nom', 'Nom du nouveau roman', { value: r.nom }));
+  const trou = el('div', { hidden: true }, champ('apres', 'Pour combler un trou : ranger après le chapitre', { inputmode: 'decimal', placeholder: 'Laisser vide pour garder les numéros du site' }));
+  cible.onchange = () => { neuf.hidden = !!cible.value; trou.hidden = !cible.value; };
+  const verif = el('input', { type: 'checkbox' });
+  const versListe = el('details', {}, el('summary', {}, 'Relire chapitre par chapitre'), x.chapitres.map(c => el('details', {}, el('summary', {}, `${c.titre || c.url} (${c.caracteres} caractères)`),
+    el('div', { class: 'extrait' }, c.debut, '\n[…]\n', c.fin), c.retire.length ? el('p', { class: 'doux' }, `Retiré : ${c.retire.join(' | ')}`) : null, el('a', { href: c.url, target: '_blank', rel: 'noreferrer' }, 'Voir la page d\'origine'))));
+  zone.replaceChildren(...[
+    x.chapitres.length ? tranche(x.chapitres) : [],
+    x.controles.length ? x.controles.map(c => msg(c.niveau, c.message)) : [msg('bon', 'Tous les contrôles sont passés.')],
+    versListe,
+    el('h3', {}, 'Continuer l\'extraction'),
+    champ('max', 'Nombre de chapitres (vide : jusqu\'au dernier)', { inputmode: 'numeric' }),
+    el('button', { type: 'button', class: 'second', onclick: () => agir('/api/reprendre', { roman: r.id, maximum: val('max'), modele }, zone) }, 'Reprendre'),
+    ...(x.chapitres.length ? [el('h3', {}, 'Ajouter à la liseuse'), el('label', { for: `cible-${r.id}` }, 'Où'), cible, neuf, trou,
+      bloque ? el('label', { class: 'ligne' }, verif, 'J\'ai vérifié les problèmes en rouge et je veux ajouter ces chapitres quand même.') : null,
+      el('button', { type: 'button', onclick: () => agir('/api/ajouter', { roman: r.id, projetId: cible.value, nouveauNom: val('nom'), apres: cible.value ? val('apres') : '', accepte: verif.checked }, zone) }, 'Ajouter à la liseuse')] : []),
+  ].flat().filter(Boolean));
+}
+
+function apercu(a) {
+  return el('details', { open: true }, el('summary', {}, el('strong', {}, a.titre || 'Sans titre'), ` (${a.caracteres} caractères)`),
+    el('div', { class: 'extrait' }, a.debut, '\n[…]\n', a.fin), a.retire.length ? el('p', { class: 'doux' }, `Retiré, car ce n'est pas du récit : ${a.retire.join(' | ')}`) : null,
+    a.dehors.length ? el('p', { class: 'doux' }, `Laissé en dehors du texte : ${a.dehors.join(' | ')}`) : null,
+    el('a', { href: a.url, target: '_blank', rel: 'noreferrer' }, 'Comparer avec la page d\'origine'));
+}
+function montrerEtude(r) {
+  const z = $('#etude');
+  const f = el('form', { onsubmit: e => { e.preventDefault(); const v = n => f.elements[n].value; agir('/api/extraire', { nom: v('nom'), sommaire: v('sommaire'), langue: v('langue'), maximum: v('maximum'), autorisation: v('autorisation'), modele }, z); } },
+    el('div', { class: 'cote' }, el('div', {}, el('label', { for: 'nom' }, 'Nom du roman'), el('input', { id: 'nom', name: 'nom', required: true })),
+      el('div', {}, el('label', { for: 'langue' }, 'Langue du texte'), el('select', { id: 'langue', name: 'langue' }, el('option', { value: 'EN' }, 'Anglais'), el('option', { value: 'KR' }, 'Coréen'), el('option', { value: 'CN' }, 'Chinois')))),
+    el('label', { for: 'sommaire' }, 'Adresse du sommaire sur ce site (très conseillé)'), el('input', { id: 'sommaire', name: 'sommaire', type: 'url', placeholder: 'La page qui liste tous les chapitres' }),
+    el('p', { class: 'doux' }, 'Avec le sommaire, l\'extracteur voit les chapitres que le bouton « suivant » saute, et va les chercher.'),
+    el('label', { for: 'maximum' }, 'Nombre de chapitres (vide : jusqu\'au dernier)'), el('input', { id: 'maximum', name: 'maximum', inputmode: 'numeric', pattern: '[0-9]*' }),
+    el('label', { for: 'autorisation' }, 'Pourquoi tu as le droit de copier ce texte'),
+    el('select', { id: 'autorisation', name: 'autorisation', required: true }, el('option', { value: '' }, 'Choisir…'), el('option', { value: 'libre' }, 'Domaine public ou licence libre'), el('option', { value: 'accord' }, 'Le site ou l\'auteur l\'autorise'), el('option', { value: 'auteur' }, 'J\'en suis l\'auteur')),
+    el('p', { class: 'doux' }, r.conditions.length ? ['Les conditions du site : ', r.conditions.flatMap((c, i) => [i ? ', ' : '', el('a', { href: c.url, target: '_blank', rel: 'noreferrer' }, c.texte)])] : 'Aucun lien vers des conditions d\'utilisation trouvé sur cette page. Cherche-les sur l\'accueil du site.'),
+    el('button', {}, 'Extraire les chapitres'));
+  z.replaceChildren(...[el('h3', {}, `Voici ce que l'extracteur a compris de ${r.hote}`),
+    el('p', {}, 'Vérifie que le début et la fin de chaque chapitre sont les bons.'),
+    r.suivant ? null : msg('attention', 'Aucun lien vers le chapitre suivant n\'a été trouvé : un seul chapitre serait extrait.'),
+    r.apercus.map(apercu), f].flat().filter(Boolean));
+  z.scrollIntoView({ block: 'start' });
+}
+
+function controle(c) {
+  return [c.reussi ? msg('bon', 'Le contrôle de la liseuse est passé.') : msg('attention', 'Le contrôle de la liseuse demande encore quelque chose. La publication reste bloquée tant que ce n\'est pas réglé.'),
+    c.lignes.length ? el('details', { open: !c.reussi }, el('summary', {}, 'Détail du contrôle'), el('pre', {}, c.lignes.join('\n'))) : null];
+}
+function afficher(r) {
+  if (!r || r === true) return;
+  if (r.type === 'etude') return montrerEtude(r);
+  if (r.type === 'extraction') {
+    $('#etude').replaceChildren(); $('#depart').value = '';
+    const d = document.getElementById(`roman-${r.roman}`);
+    if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); }
+    return;
+  }
+  if (!['ajout', 'rattachement', 'annulation'].includes(r.type)) return;
+  const s = el('section');
+  const annuler = el('button', { type: 'button', class: 'second', onclick: () => agir('/api/annuler', {}, s) }, 'Annuler cet ajout');
+  if (r.type === 'annulation') s.append(el('h2', {}, 'Ajout annulé'), el('p', {}, 'La liseuse est revenue à son état d\'avant.'), ...controle(r.controle).filter(Boolean));
+  if (r.type === 'rattachement') s.append(el('h2', {}, 'Chapitres rattachés au sommaire officiel'), ...controle(r.controle).filter(Boolean), annuler);
+  if (r.type === 'ajout') {
+    s.append(el('h2', {}, `${r.ajoutes} chapitre${r.ajoutes > 1 ? 's ajoutés' : ' ajouté'} à la liseuse`), el('p', {}, `Numéros ${r.de} à ${r.a}, en attente de traduction.${r.deja ? ` ${r.deja} y étaient déjà.` : ''}`), ...controle(r.controle).filter(Boolean));
+    if (r.aRattacher) {
+      const f = el('form', { onsubmit: e => { e.preventDefault(); const v = n => f.elements[n].value; agir('/api/rattacher', { projetId: r.projetId, de: r.de, a: r.a, officielDe: v('od'), officielA: v('oa'), preuve: v('preuve') }, s); } },
+        el('h3', {}, 'Rattacher au sommaire officiel'), el('p', {}, 'Ouvre le premier et le dernier chapitre dans le sommaire officiel et compare-les aux tiens. Les numéros seuls ne prouvent rien.'),
+        el('div', { class: 'cote' }, el('div', {}, el('label', { for: 'od' }, 'Premier numéro officiel'), el('input', { id: 'od', name: 'od', required: true, inputmode: 'numeric' })), el('div', {}, el('label', { for: 'oa' }, 'Dernier numéro officiel'), el('input', { id: 'oa', name: 'oa', required: true, inputmode: 'numeric' }))),
+        el('label', { for: 'preuve' }, 'Ce que tu as comparé'), el('input', { id: 'preuve', name: 'preuve', required: true, minlength: 15, placeholder: 'Ex. : même première scène au 68, même dernière phrase au 90' }), el('button', {}, 'Rattacher'));
+      s.append(f);
+    }
+    s.append(annuler);
+  }
+  $('#resultat').replaceChildren(s);
+  s.scrollIntoView({ block: 'start' });
+}
+
+async function charger() {
+  etat = await api('/api/etat');
+  montrerIA(); montrerRomans();
+}
+$('#f-etude').onsubmit = e => { e.preventDefault(); $('#etude').replaceChildren(); agir('/api/etudier', { depart: $('#depart').value.trim(), modele }, $('#s-nouveau')); };
+charger().then(async () => { const t = await api('/api/tache'); if (t.encours) await suivre(m => $('#s-nouveau').append(msg('bloquant', m))); }).catch(e => { $('#ia').replaceChildren(msg('bloquant', e.message)); });
+</script>
+</body>
+</html>
