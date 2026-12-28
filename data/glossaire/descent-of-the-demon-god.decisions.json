@@ -28,7 +28,7 @@
     { "keep": "Huan Myungoh", "translation": "Huan Myungoh", "variants": ["Huan Myung-oh"], "why": "78 emplois" },
     { "keep": "Ko Wanghyun", "translation": "Ko Wanghyun", "variants": ["Ko Wang-hyeon", "Ko Wang-hyun"] },
     { "keep": "Lim So-hye / Im So-hye", "translation": "Lim Sohye", "variants": ["Im So-hye", "Lim So-hye"] },
-    { "keep": "Baek Jong-so", "translation": "Bak Jongse", "merge": ["Bak Jongse"], "variants": ["Jong-so"], "accepted": ["Jongse", "Bak Jongso"], "notes": "Vrai nom de Kin Jongse, fils de Geum Oyeon, descendant de Bakgi, du Clan du Pied Pur.", "why": "218 emplois ; « Bak Jongso », employé 35 fois aux anciens ch. 186-189, désigne la même personne" },
+    { "keep": "Baek Jong-so", "translation": "Bak Jongse", "merge": ["Bak Jongse"], "variants": ["Jong-so"], "accepted": ["Jongse"], "notes": "Vrai nom de Kin Jongse, fils de Geum Oyeon, descendant de Bakgi, du Clan du Pied Pur.", "why": "218 emplois ; « Bak Jongso » (ch. 188-189) uniformisé le 2026-12-28 avec l'accord de Zaès" },
     { "keep": "Yimyung", "translation": "Yimyung", "variants": ["Lee Myeong", "Lee Myong", "Lee Myeon"], "why": "187 emplois" },
     { "keep": "Moyong Yimyung", "translation": "Moyong Yimyung", "variants": ["Moyong Lee Myeong"] },
     { "keep": "Yun Munpyung", "translation": "Yun Munpyung", "variants": ["Yu Mun-pyeong", "Yun Mun-pyeong"], "why": "185 emplois" },
@@ -67,7 +67,7 @@
     { "original": "S-class", "translation": "rang S", "notes": "Voir rang SS.", "variants": ["S class"] },
     { "original": "SS-class Keeper", "translation": "Gardienne de Portail de rang SS", "notes": "Yu Sohwa.", "accepted": ["Gardien de Portail de rang SS"] },
     { "original": "Gate Keepers", "translation": "Gardiens de Portail", "notes": "Variante de Gatekeepers dans l'anglais de Webnovel.", "variants": ["Gate Keeper"], "accepted": ["Gardien de Portail", "Gardienne de Portail"] },
-    { "original": "demon", "translation": "démon", "notes": "L'espèce de Shakayna. L'ancien ch. 178 disait « Diables » ; les ch. 181-244 disent « démons ».", "accepted": ["démone", "démoniaque"] },
+    { "original": "demon", "translation": "démon", "notes": "L'espèce de Shakayna.", "accepted": ["démone", "démoniaque"] },
     { "original": "Sub-hyung", "translation": "Subhyung", "notes": "Nom du Gardien de Droite de l'époque moderne, voleur autoproclamé et rival de Huan Myungoh.", "variants": ["Sub-hyun"] },
     { "original": "grand duke", "translation": "grand-duc", "notes": "Hiérarchie des démons : comte, marquis, duc, grand-duc, roi.", "accepted": ["grands-ducs"] }
   ],
