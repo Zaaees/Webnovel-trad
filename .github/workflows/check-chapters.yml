@@ -1,4 +1,4 @@
-# Vérifie l'ordre des chapitres sur chaque pull request (le déploiement le revérifie sur main).
+# Vérifie l'ordre et la complétude des chapitres sur chaque pull request (le déploiement le revérifie sur main).
 name: Ordre des chapitres
 
 on:
@@ -15,5 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Vérifier l'ordre des chapitres
+      - name: Tester le contrôle de complétude
+        run: npm test
+      - name: Vérifier l'ordre et la complétude des chapitres
         run: node scripts/check-chapters.js

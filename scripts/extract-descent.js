@@ -82,6 +82,14 @@ async function run() {
     return;
   }
 
+  // Sans sommaire officiel, un chapitre absent de la source passerait inaperçu (AGENTS.md, « Complétude »)
+  const TOC_FILE = path.join(process.cwd(), 'public', 'data', 'toc', 'descent-of-the-demon-god.json');
+  if (!fs.existsSync(TOC_FILE)) {
+    console.error(`Sommaire officiel introuvable (${TOC_FILE}) : le créer avant d'extraire (AGENTS.md, « Complétude »).`);
+    process.exitCode = 1;
+    return;
+  }
+
   const projects = JSON.parse(fs.readFileSync(PROJECTS_FILE, 'utf-8'));
   let dgProject = projects.find(p => p.id === 'descent-of-the-demon-god' || p.name.toLowerCase().includes('descent of the demon god'));
 

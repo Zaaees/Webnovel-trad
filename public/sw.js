@@ -105,8 +105,9 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkFirst(request, APP_CACHE, scopeUrl.href));
   } else if (url.pathname.endsWith("/data/projects.json")) {
     event.respondWith(dataNetworkFirst(request, url.origin + url.pathname, DATA_TIMEOUT_MS));
-  } else if (url.pathname.endsWith("/manifest.webmanifest")) {
-    // Install settings: a cached copy would keep an old display mode forever
+  } else if (url.pathname.endsWith("/manifest.webmanifest") || url.pathname.includes("/data/toc/")) {
+    // Install settings: a cached copy would keep an old display mode forever.
+    // Official tables of contents: a cached copy would keep an old "complete" or "missing chapters" status
     event.respondWith(networkFirst(request, APP_CACHE, url.origin + url.pathname));
   } else {
     event.respondWith(cacheFirst(request, APP_CACHE));
