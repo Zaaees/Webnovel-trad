@@ -4,18 +4,21 @@
 //   npm run chapitre -- preparer <projet> <numéro>        écrit data/travail/<projet>/<numéro>.md (VO numérotée,
 //                                                         fin du chapitre précédent, glossaire utile) et le modèle .fr.txt
 //   npm run chapitre -- enregistrer <projet> <numéro>     contrôle le .fr.txt et n'enregistre que ce chapitre
-//        --relu 12,45     paragraphes suspects relus et confirmés complets
 //        --remplacer      remplacer une traduction terminée (seulement à la demande de l'utilisateur)
 //        --fichier <f>    lire un autre fichier que le .fr.txt par défaut
 //
 // L'enregistrement est refusé s'il manque un paragraphe, si l'un d'eux est amputé ou resté en anglais, si la VO a
-// changé depuis la préparation, ou si le chapitre est déjà traduit. L'ancien état du chapitre est copié dans
+// changé depuis la préparation, si le chapitre est déjà traduit, ou si
+// un paragraphe n'a pas été approuvé par le relecteur (npm run relire). L'ancien état du chapitre est copié dans
 // data/backups/chapitres/ avant toute écriture.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { addToRanges, checkTranslation, paragraphs } from '../src/translation-check.js';
+import { formesEn, formesFr, proposerTerme, termesPresents } from './chaine/glossaire.js';
+import { empreinte } from './chaine/texte.js';
+import { cheminPreuve, verifierPreuve } from './chaine/preuve.js';
 
 const ROOT = process.cwd();
 const at = (...p) => path.join(ROOT, ...p);
@@ -52,14 +55,12 @@ function next(projectId, count = 10) {
   for (const c of todo.slice(0, count)) console.log(`  ${c.number}  ${c.sourceTitle || c.title}`);
 }
 
-function glossaryFor(project, text) {
-  const t = norm(text);
-  return project.glossary.filter(g => {
-    const term = norm(g.original).trim();
-    if (term.length < 2) return false;
-    if (!/[a-z]/.test(term)) return t.includes(term);
-    return new RegExp(`(^|[^a-z])${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(s|'s)?($|[^a-z])`).test(t);
-  });
+/** Personnages présents, d'après data/personnages/<projet>.json : [{ nom, genre, note }]. */
+function charactersFor(projectId, terms) {
+  const f = at('data', 'personnages', `${projectId}.json`);
+  if (!fs.existsSync(f)) return [];
+  const names = new Set(terms.flatMap(formesFr));
+  return read(f).filter(c => names.has(c.nom));
 }
 
 function prepare(projectId, number) {
@@ -69,14 +70,16 @@ function prepare(projectId, number) {
   const dir = at('data', 'travail', projectId);
   fs.mkdirSync(dir, { recursive: true });
   const tail = previous ? paragraphs(previous.translatedText || previous.originalText).slice(-8) : [];
-  const terms = glossaryFor(project, `${chapter.sourceTitle || chapter.title}\n${chapter.originalText}`);
+  const terms = termesPresents(project.glossary, `${chapter.sourceTitle || chapter.title}\n${chapter.originalText}`);
+  const characters = charactersFor(projectId, terms);
   const brief = [
     `# ${project.name}, chapitre ${number}`, '',
     `Titre VO : ${chapter.sourceTitle || chapter.title}`, `Titre actuel : ${chapter.title}`,
     ...(chapter.status === 'done' ? ['', '**Déjà traduit** : ne le retraduire qu\'à la demande explicite de l\'utilisateur.'] : []), '',
     `## Fin du chapitre précédent${previous ? ` (${previous.number}${previous.translatedText ? '' : ', pas encore traduit'})` : ''}`, '', ...tail.flatMap(p => [p, '']),
     `## Glossaire présent dans ce chapitre (${terms.length})`, '',
-    ...terms.map(g => `- ${g.original} => ${g.translation}${g.notes ? ` (${g.notes})` : ''}`), '',
+    ...terms.map(g => `- ${formesEn(g).join(' / ')} => ${[g.translation, ...(g.accepted || [])].join(' / ')}${g.notes ? ` (${g.notes})` : ''}`), '',
+    ...(characters.length ? ['## Personnages présents', '', ...characters.map(c => `- ${c.nom} (${c.genre}) : ${c.note}`), ''] : []),
     `## Texte VO (${vo.length} paragraphes)`, '', ...vo.flatMap((p, i) => [`[${i + 1}] ${p}`, '']),
     ...(following ? [`## Début du chapitre suivant (${following.number}), pour le raccord seulement`, '', ...paragraphs(following.originalText).slice(0, 4).flatMap(p => [p, ''])] : []),
   ].join('\n');
@@ -118,7 +121,7 @@ export function closeGap(toc, chapterNumber) {
   return { ...toc, gaps };
 }
 
-function save(projectId, number, { file, replace, reviewed }) {
+function save(projectId, number, { file, replace }) {
   const source = file ? path.resolve(file) : at('data', 'travail', projectId, `${number}.fr.txt`);
   const t = parseTranslation(fs.readFileSync(source, 'utf8'));
   let lock;
@@ -148,7 +151,20 @@ function save(projectId, number, { file, replace, reviewed }) {
       const r = checkTranslation({ ...chapter, alignment: undefined, translatedText });
       problems.push(...r.errors.map(e => (e.vo ? `paragraphe ${e.vo} : ${e.message}` : e.message)));
       suspects = r.suspects;
-      problems.push(...suspects.filter(s => !reviewed.includes(s.vo)).map(s => `paragraphe ${s.vo} : ${s.message} Compléter, ou confirmer avec --relu ${s.vo}`));
+    }
+    // Relecture : chaque paragraphe approuvé tel quel par un second agent (npm run relire)
+    const stateFile = at('data', 'travail', projectId, `${number}.relecture.json`);
+    const state = fs.existsSync(stateFile) ? read(stateFile) : null;
+    const texts = paragraphs(translatedText);
+    const proof = state && {
+      chapitre: number, source: empreinte(chapter.originalText), date: new Date().toISOString(), tours: state.tours, pieges: state.pieges,
+      paragraphes: texts.map((x, i) => (state.approuves[i + 1] === empreinte(x) ? empreinte(x) : null)),
+    };
+    if (!problems.length) problems.push(...verifierPreuve({ ...chapter, translatedText }, proof));
+    let glossary = project.glossary;
+    const already = t.terms.filter(g => glossary.some(e => formesEn(e).some(x => norm(x) === norm(g.original)) && formesFr(e).some(x => norm(x) === norm(g.translation))));
+    for (const g of t.terms.filter(x => !already.includes(x))) {
+      try { glossary = proposerTerme(glossary, g); } catch (e) { problems.push(e.message); }
     }
     if (problems.length) throw new Error(`Rien n'a été enregistré.\n  - ${problems.join('\n  - ')}`);
 
@@ -157,17 +173,18 @@ function save(projectId, number, { file, replace, reviewed }) {
     fs.mkdirSync(backup, { recursive: true });
     fs.writeFileSync(path.join(backup, `${number}-${stamp.replace(/[:.]/g, '-')}.json`), json(chapter), 'utf8');
 
-    const known = new Set(project.glossary.map(g => norm(g.original).trim()));
-    const added = t.terms.filter(g => !known.has(norm(g.original)) && known.add(norm(g.original)));
-    project.glossary.push(...added.map((g, i) => ({ id: `g-auto-${Date.now()}-${i}`, ...g })));
+    const added = glossary.length - project.glossary.length;
+    project.glossary = glossary;
     const label = t.title.replace(/^\s*chapitre\s+[\d.]+\s*[:\-–]?\s*/i, '');
     Object.assign(chapter, {
       title: `Chapitre ${number} : ${label}`, status: 'done', translatedText, raccord: t.raccord, translatedAt: stamp,
-      validationNotes: `${vo.length} paragraphes VO sur ${vo.length} traduits ; ratio VF/VO ${Math.round((translatedText.length / chapter.originalText.length) * 100)} %${suspects.length ? ` ; paragraphes relus : ${suspects.map(s => s.vo).join(', ')}` : ''}. Contrôlé par scripts/chapitre.js.`,
+      validationNotes: `${vo.length} paragraphes VO sur ${vo.length} traduits ; ratio VF/VO ${Math.round((translatedText.length / chapter.originalText.length) * 100)} %${suspects.length ? ` ; paragraphes courts confirmés : ${suspects.map(s => s.vo).join(', ')}` : ''}. Relu par un second agent (${proof.pieges.trouves} erreurs volontaires trouvées sur ${proof.pieges.poses}). Contrôlé par scripts/chapitre.js.`,
     });
     delete chapter.alignment;
     delete chapter.error;
 
+    fs.mkdirSync(path.dirname(cheminPreuve(projectId, number)), { recursive: true });
+    writeAtomic(cheminPreuve(projectId, number), json(proof));
     const out = json(projects);
     writeAtomic(DATA, out);
     writeAtomic(PUBLIC, out);
@@ -176,7 +193,7 @@ function save(projectId, number, { file, replace, reviewed }) {
     writeAtomic(TRANSLATED, json(translated));
     const tocFile = at('public', 'data', 'toc', `${projectId}.json`);
     if (fs.existsSync(tocFile)) writeAtomic(tocFile, json(closeGap(read(tocFile), number)));
-    console.log(`Chapitre ${number} enregistré : ${vo.length} paragraphes sur ${vo.length}, ${added.length} terme(s) ajouté(s) au glossaire.`);
+    console.log(`Chapitre ${number} enregistré : ${vo.length} paragraphes sur ${vo.length}, ${added} terme(s) ajouté(s) au glossaire.`);
   } finally {
     fs.closeSync(lock);
     fs.unlinkSync(LOCK);
@@ -189,17 +206,16 @@ function main([command, projectId, number, ...rest]) {
   if (projectId && number !== undefined && Number.isFinite(n)) {
     if (command === 'preparer') return prepare(projectId, n);
     if (command === 'enregistrer') {
-      const options = { file: null, replace: false, reviewed: [] };
+      const options = { file: null, replace: false };
       for (let i = 0; i < rest.length; i++) {
         if (rest[i] === '--remplacer') options.replace = true;
-        else if (rest[i] === '--relu') options.reviewed = (rest[++i] || '').split(',').map(Number);
         else if (rest[i] === '--fichier') options.file = rest[++i];
         else throw new Error(`Option inconnue : ${rest[i]}`);
       }
       return save(projectId, n, options);
     }
   }
-  console.log('Usage : npm run chapitre -- prochains <projet> [nombre] | preparer <projet> <numéro> | enregistrer <projet> <numéro> [--relu 12,45] [--remplacer]');
+  console.log('Usage : npm run chapitre -- prochains <projet> [nombre] | preparer <projet> <numéro> | enregistrer <projet> <numéro> [--remplacer]');
   process.exitCode = 1;
 }
 

@@ -29,17 +29,30 @@ function setup() {
     const source = fs.readFileSync(f, 'utf8').split('\n')[0];
     fs.writeFileSync(f, `${source}\nTITRE: Deux\nRACCORD: Suite directe.\n\n${parts.map((p, i) => `[${i + 1}] ${p}`).join('\n')}\n\nGLOSSAIRE\nold gate => vieille porte | lieu\n`);
   };
-  return { dir, run, load, fill };
+  // Un relecteur attentif : il voit les erreurs volontaires et approuve le reste
+  const relire = () => {
+    const outil = path.join(path.dirname(SCRIPT), 'relire.js');
+    const go = c => { const r = spawnSync(process.execPath, [outil, c, 'r', '2'], { cwd: dir, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
+    for (let tour = 0; tour < 2; tour++) {
+      go('preparer');
+      const { numeros, cle } = load('data/travail/.cles/r-2.json');
+      fs.writeFileSync(path.join(dir, 'data/travail/r/2.avis.txt'), numeros.map(n => cle.some(c => c.n === n) ? `${n} pb : faux` : `${n} ok`).join('\n'));
+      go('depouiller');
+    }
+  };
+  return { dir, run, load, fill, relire };
 }
 
 test('préparer puis enregistrer un chapitre complet', () => {
-  const { dir, run, load, fill } = setup();
+  const { dir, run, load, fill, relire } = setup();
   assert.equal(run('preparer', 'r', '2').code, 0);
   const brief = fs.readFileSync(path.join(dir, 'data/travail/r/2.md'), 'utf8');
   assert.match(brief, /\[3\] The Sky/);
   assert.match(brief, /Sky Demon Order => Culte/);
   assert.doesNotMatch(brief, /Blade/);
   fill([FR, FR, FR]);
+  assert.match(run('enregistrer', 'r', '2').out, /aucune relecture/);
+  relire();
   const r = run('enregistrer', 'r', '2');
   assert.equal(r.code, 0, r.out);
   const [p] = load('data/projects.json');
@@ -66,21 +79,23 @@ test('paragraphe vide, manquant ou en anglais : rien n\'est écrit', () => {
   }
 });
 test('un chapitre terminé n\'est pas écrasé sans --remplacer', () => {
-  const { dir, run, load, fill } = setup();
+  const { dir, run, load, fill, relire } = setup();
   run('preparer', 'r', '2');
   fill([FR, FR, FR]);
+  relire();
   run('enregistrer', 'r', '2');
   assert.match(run('enregistrer', 'r', '2').out, /refus d'écraser/);
   assert.equal(run('enregistrer', 'r', '2', '--remplacer').code, 0);
   assert.equal(load('data/projects.json')[0].chapters[1].status, 'done');
   assert.equal(fs.readdirSync(path.join(dir, 'data/backups/chapitres/r')).length, 2);
 });
-test('phrase manquante : à compléter ou à confirmer', () => {
-  const { run, fill } = setup();
+test('texte modifié après la relecture : refus', () => {
+  const { run, fill, relire } = setup();
   run('preparer', 'r', '2');
+  fill([FR, FR, FR]);
+  relire();
   fill([FR, FR, 'Le Culte se rassembla devant la vieille porte et attendit.']);
-  assert.match(run('enregistrer', 'r', '2').out, /--relu 3/);
-  assert.equal(run('enregistrer', 'r', '2', '--relu', '3').code, 0);
+  assert.match(run('enregistrer', 'r', '2').out, /non relu : paragraphe\(s\) 3/);
 });
 test('VO modifiée depuis la préparation : refus', () => {
   const { dir, run, load, fill } = setup();

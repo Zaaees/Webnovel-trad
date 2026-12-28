@@ -15,6 +15,8 @@ import path from 'path';
 import { continuityScores, SWAP_THRESHOLD } from './chapter-continuity.js';
 import { checkCompleteness, isSummary } from '../src/completeness.js';
 import { checkTranslation, inRanges } from '../src/translation-check.js';
+import { lirePreuve, verifierPreuve } from './chaine/preuve.js';
+import { verifierGlossaire } from './chaine/glossaire.js';
 
 const root = process.cwd();
 const DATA = path.join(root, 'data', 'projects.json');
@@ -37,6 +39,8 @@ if (fs.existsSync(PUBLIC) && fs.readFileSync(PUBLIC, 'utf-8') !== raw) {
 }
 const allow = fs.existsSync(ALLOW) ? JSON.parse(fs.readFileSync(ALLOW, 'utf-8')) : {};
 const projects = JSON.parse(raw);
+// Traductions antérieures à la relecture obligatoire : liste figée, ne rien y ajouter
+const sansRelecture = JSON.parse(fs.readFileSync(new URL('./chaine/sans-relecture.json', import.meta.url), 'utf-8'));
 const translated = fs.existsSync(TRANSLATED) ? JSON.parse(fs.readFileSync(TRANSLATED, 'utf-8')) : {};
 for (const id of Object.keys(translated)) {
   if (!projects.some(p => p.id === id)) errors.push(`le roman « ${id} », déjà traduit, a disparu de data/projects.json`);
@@ -141,6 +145,8 @@ for (const p of projects) {
     }
   }
 
+  errors.push(...verifierGlossaire(p.glossary || []).map(d => `[${p.name}] glossaire : ${d}`));
+
   // Perte de texte : chaque paragraphe VO a sa traduction (sans exception possible dans chapter-checks-allow.json)
   for (const c of sorted) {
     if (c.status !== 'done' || isSummary(c)) continue;
@@ -149,6 +155,7 @@ for (const p of projects) {
     errors.push(...lost.slice(0, 5).map(where));
     if (lost.length > 5) errors.push(`[${p.name}] ch. ${c.number} : et ${lost.length - 5} autre(s) paragraphe(s) en défaut`);
     if (!inRanges(translated[p.id], c.number)) errors.push(`[${p.name}] ch. ${c.number} : traduit mais absent de scripts/translated-chapters.json (enregistrer avec « npm run chapitre »)`);
+    if (!inRanges(sansRelecture[p.id], c.number)) errors.push(...verifierPreuve(c, lirePreuve(p.id, c.number, root)).map(d => `[${p.name}] ch. ${c.number} : ${d}`));
     if (process.argv.includes('--suspects')) warnings.push(...suspects.map(where));
   }
   // Traductions terminées qui auraient disparu (chapitre supprimé, vidé ou remis en attente)
