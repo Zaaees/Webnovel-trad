@@ -55,10 +55,16 @@
   {"nom": "Seo Jangryeong", "genre": "il", "note": "Officier de la Sécurité publique, l'un des Cinq Plus Forts Guerriers, dit Chil Ryunjae. Orateur, vouvoie Sayogi. Orgueil brisé au ch. 133."},
   {"nom": "Yu Youngkang", "genre": "il", "note": "Général de division, commandant à Huainan contre le Kaiju (ch. 132-133)."},
   {"nom": "Submeng", "genre": "il", "note": "Premier maître de Chun Yeowun, mille ans plus tôt. Rieur (« Héhé »), tutoie son disciple, qui le vouvoie."},
-  {"nom": "Ark Young", "genre": "il", "note": "Descendant d'Ark Wui, 119 ans, l'air d'un homme d'âge mûr, honnête et mauvais menteur. Vouvoie l'Ancien Wang et Monsieur Cho, tutoie Sayogi, qui l'appelle « oncle Ark ». Vouvoie Chun Yeowun après sa défaite (ch. 138)."},
-  {"nom": "Ancien Wang", "genre": "il", "note": "Vieillard de 190 ans, descendant du Clan de la Vérité Totale, manie deux épées. Tutoie Ark Young, qu'il a trahi (ch. 137-140)."},
+  {"nom": "Ark Young", "genre": "il", "note": "Descendant d'Ark Wui, 119 ans, l'air d'un homme d'âge mûr, honnête et mauvais menteur. Vouvoie l'Ancien Wang et Monsieur Cho, tutoie Sayogi, qui l'appelle « oncle Ark ». Vouvoie Chun Yeowun après sa défaite (ch. 138) et l'appelle « Maître » depuis le ch. 141."},
+  {"nom": "Ancien Wang", "genre": "il", "note": "Vieillard de 190 ans, descendant du Clan de la Vérité Totale, manie deux épées. Tutoie Ark Young, qu'il a trahi (ch. 137-140). Tué au ch. 141."},
   {"nom": "Go Juryeong", "genre": "il", "note": "Le plus fort des trois Anciens de la Forêt Verte, yeux clos, voit 3 secondes dans l'avenir. Tutoie Baek Hyang, vouvoie ses pairs et son chef. Tué au ch. 140."},
   {"nom": "Yang Honcheong", "genre": "il", "note": "Ancien de la Forêt Verte aux lunettes de soleil, héritier du clan Yang de l'Empereur de l'Épée. Vouvoie ses pairs. Tué au ch. 140."},
   {"nom": "Ho Cheolwoo", "genre": "il", "note": "Ancien de la Forêt Verte, colosse chauve aux deux haches, voix tonitruante. Vouvoie ses pairs, tutoie Baek Hyang et Chun Yeowun. Tué au ch. 139-140."},
-  {"nom": "Baek Hyang", "genre": "il", "note": "Candidat à la tête de la Forêt Verte, possède un Corps Céleste, très sûr de lui. Vouvoie ses maîtres (ch. 139)."}
+  {"nom": "Baek Hyang", "genre": "il", "note": "Candidat à la tête de la Forêt Verte, possède un Corps Céleste, très sûr de lui. Vouvoie ses maîtres (ch. 139)."},
+  {"nom": "Mak Weigang", "genre": "il", "note": "Ancien extrémiste de l'Eun Jarim, époux de Ha Baekryeong, héritier de la Fraternité du Ciel Bleu. Rusé ; tutoie sa femme (« ma femme »), vouvoie l'Ancien Seong. Tué au ch. 149, devenu Spectre."},
+  {"nom": "Ha Baekryeong", "genre": "elle", "note": "Fille du Seigneur de la Forêt, près de 70 ans, l'air d'en avoir trente. Appelée « Mademoiselle » ; vouvoie les Anciens, tutoie son époux (« Chéri »). Tuée au ch. 145."},
+  {"nom": "Seong Jingyu", "genre": "il", "note": "Ancien modéré de l'Eun Jarim, 230 ans. Tutoie Ark Young, vouvoie Mademoiselle et ses pairs ; vouvoie Chun Yeowun (« Aîné ») depuis le ch. 148."},
+  {"nom": "Gyeong Cheonguk", "genre": "il", "note": "1er Ancien de l'Eun Jarim, Maître Divin, dévoué au Seigneur de la Forêt. Tutoie Ark Young ; vouvoie Chun Yeowun depuis le ch. 144."},
+  {"nom": "Seigneur de la Forêt", "genre": "il", "note": "Chef de l'Eun Jarim et de la Forêt Verte, plus de 360 ans, lit les énergies et le destin. Vouvoie Chun Yeowun, se dit « le vieil homme que je suis ». Attaqué par Chun Yeowun à la fin du ch. 150."},
+  {"nom": "Gumiho Doré", "genre": "elle", "note": "Grande yokai, renarde à neuf queues (deux tranchées au ch. 147), libérée au ch. 146. Capricieuse et moqueuse ; tutoie tout le monde. Suit Chun Yeowun, en petite renarde sur son épaule."}
 ]
