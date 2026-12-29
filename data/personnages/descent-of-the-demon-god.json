@@ -23,10 +23,19 @@
   {"nom": "Oh Hyeon", "genre": "il", "note": "Chef de branche de l'Organisation du Wulin de Tianjin. Vouvoie Feng Nungkyum et Chun Yeowun."},
   {"nom": "Bu Dokyun", "genre": "il", "note": "Président des Assurances Six Life, meneur prudent. Présent à Datong (ch. 85 et 90)."},
   {"nom": "Cho Hyungmu", "genre": "il", "note": "Directeur de la Sécurité intérieure, autoritaire. Vouvoie le commandant Mak, qui le vouvoie. Son fils Hyungman a été tué par Hu Bong (ch. 87)."},
-  {"nom": "Mak Wucheong", "genre": "il", "note": "Général de division, commandant à Datong. Vouvoie Cho Hyungmu, tutoie ses soldats. Sauvé par Chun Yeowun au ch. 93, il le vouvoie, communique avec lui par télépathie (nano-bombe) et doit le prévenir des Portails de rang A et S."},
+  {"nom": "Mak Wucheong", "genre": "il", "note": "Général de division, commandant à Datong. Vouvoie Cho Hyungmu, tutoie ses soldats. Sauvé par Chun Yeowun au ch. 93, il le vouvoie, communique avec lui par télépathie (nano-bombe) et doit le prévenir des Portails de rang A et S. Général de corps d'armée depuis le ch. 102 ; l'appelle « Bienfaiteur » et le croit nommé Chun Musung (ch. 103)."},
   {"nom": "Bi Makhun", "genre": "il", "note": "Assistant du vice-président au Groupe Yongchun, descendant du Clan de l'Épée Illusoire. Vouvoie Chun Yeowun (« Seigneur Démon Céleste »), qui le tutoie. Conduit le camion à Wuhan (ch. 98)."},
   {"nom": "Kwon Jeongwon", "genre": "il", "note": "Directeur général de l'Organisation du Wulin, homme aux yeux bleus. Autoritaire ; vouvoie ses collègues."},
   {"nom": "Mun Jeongso", "genre": "il", "note": "Représentant du président de l'Organisation du Wulin, orgueilleux. Vouvoie Hyun Wongyeong. Hu Bong lui arrache les yeux au ch. 100."},
   {"nom": "Hyun Wongyeong", "genre": "il", "note": "L'Épéiste de Songyang, l'un des Cinq Plus Forts Guerriers, conseiller de l'Organisation du Wulin. Vouvoie Mun Jeongso, tutoie ses ennemis."},
-  {"nom": "Hangryong", "genre": "il", "note": "Chef des troupes de la Guerre Blanche, à l'Organisation du Wulin. Posé ; vouvoie ses pairs, tutoie Chun Yeowun."}
+  {"nom": "Hangryong", "genre": "il", "note": "Chef des troupes de la Guerre Blanche, à l'Organisation du Wulin. Posé ; vouvoie ses pairs, tutoie Chun Yeowun."},
+  {"nom": "Ahn Woohong", "genre": "il", "note": "Ministre de la Défense nationale, ancien militaire, ponctuel et direct. Vouvoie Chun Yeowun, qui le tutoie. Allié du Culte depuis le ch. 106."},
+  {"nom": "Sura Rao", "genre": "il", "note": "Grand guerrier du clan Rao (ancienne Inde), fier et loyal. Tutoie Chun Yeowun pendant leur combat, puis le vouvoie (« Seigneur ») depuis sa défaite au ch. 105. Tutoie Ashri."},
+  {"nom": "Ashri Rao", "genre": "il", "note": "Guerrier barbu du clan Rao, 5e Chakra ouvert, sûr de lui. Appelle Sura « grand guerrier »."},
+  {"nom": "Chun Woojin", "genre": "il", "note": "Seigneur actuel du Culte, père de Chun Yujang, emprisonné 27 ans, Dantian brisé. Digne, patient ; vouvoie Chun Yeowun (« Ancêtre »). Secouru au ch. 109."},
+  {"nom": "Jang Pyeonggak", "genre": "il", "note": "Lettré du clan Wudang, dirigeant de l'Organisation du Wulin, colérique. Vouvoie ses pairs. Perd un bras au ch. 110."},
+  {"nom": "Tang Munsu", "genre": "il", "note": "Vice-président de D.A.N.G Pharmaceutique, dirigeant de l'Organisation du Wulin, calculateur. Vouvoie Jang Pyeonggak et Chun Yeowun."},
+  {"nom": "Oh Taechung", "genre": "il", "note": "Chef du ministère du Wulin (« monsieur le directeur »), politicien autoritaire. Tué par Chun Yeowun au ch. 110."},
+  {"nom": "Mun Ilhyang", "genre": "il", "note": "Président du Groupe Ohshin et de l'Organisation du Wulin, le plus fort des Cinq. Mielleux, « Huhuhu ». Vouvoie les dirigeants."},
+  {"nom": "Geum Sungryong", "genre": "il", "note": "Président de Blade Six, vice-président de l'Organisation du Wulin, impassible. Tutoie Chun Yeowun (ch. 102) et ses employés."}
 ]
