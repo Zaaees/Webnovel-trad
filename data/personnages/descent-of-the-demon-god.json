@@ -50,5 +50,15 @@
   {"nom": "Mun Yikyung", "genre": "il", "note": "Fils aîné de Mun Ilhyang, représentant de l'Organisation du Wulin depuis la mort de Mun Jeongso. Vouvoie son père (« Père »)."},
   {"nom": "Wang Yicheng", "genre": "il", "note": "Membre du Conseil d'État (« conseiller Wang »), complice de Hagar. Vouvoie Ahn Woohong, qui le vouvoie."},
   {"nom": "Wei Haesang", "genre": "il", "note": "Secrétaire général de l'Agence de la Défense nationale, barbu à lunettes. Vouvoie Ahn Jungyun et le chef Kang."},
-  {"nom": "Ahn Jungyun", "genre": "il", "note": "Directeur de la Sécurité publique de l'Ouest, à Xi'an, l'air triste. Vouvoie Wei Haesang."}
+  {"nom": "Ahn Jungyun", "genre": "il", "note": "Directeur de la Sécurité publique de l'Ouest, à Xi'an, l'air triste. Vouvoie Wei Haesang."},
+  {"nom": "Sayogi", "genre": "il", "note": "Guerrier de la Vallée de la Mort, près de 100 ans mais l'air d'en avoir trente, naïf et vantard. Vouvoie tout le monde, sauf quand la rage de l'Étoile Meurtrière Céleste le prend ; tutoie son grand-père. Au ch. 136, corps à demi vivant, muet et obéissant, gardé dans le royaume des ombres."},
+  {"nom": "Seo Jangryeong", "genre": "il", "note": "Officier de la Sécurité publique, l'un des Cinq Plus Forts Guerriers, dit Chil Ryunjae. Orateur, vouvoie Sayogi. Orgueil brisé au ch. 133."},
+  {"nom": "Yu Youngkang", "genre": "il", "note": "Général de division, commandant à Huainan contre le Kaiju (ch. 132-133)."},
+  {"nom": "Submeng", "genre": "il", "note": "Premier maître de Chun Yeowun, mille ans plus tôt. Rieur (« Héhé »), tutoie son disciple, qui le vouvoie."},
+  {"nom": "Ark Young", "genre": "il", "note": "Descendant d'Ark Wui, 119 ans, l'air d'un homme d'âge mûr, honnête et mauvais menteur. Vouvoie l'Ancien Wang et Monsieur Cho, tutoie Sayogi, qui l'appelle « oncle Ark ». Vouvoie Chun Yeowun après sa défaite (ch. 138)."},
+  {"nom": "Ancien Wang", "genre": "il", "note": "Vieillard de 190 ans, descendant du Clan de la Vérité Totale, manie deux épées. Tutoie Ark Young, qu'il a trahi (ch. 137-140)."},
+  {"nom": "Go Juryeong", "genre": "il", "note": "Le plus fort des trois Anciens de la Forêt Verte, yeux clos, voit 3 secondes dans l'avenir. Tutoie Baek Hyang, vouvoie ses pairs et son chef. Tué au ch. 140."},
+  {"nom": "Yang Honcheong", "genre": "il", "note": "Ancien de la Forêt Verte aux lunettes de soleil, héritier du clan Yang de l'Empereur de l'Épée. Vouvoie ses pairs. Tué au ch. 140."},
+  {"nom": "Ho Cheolwoo", "genre": "il", "note": "Ancien de la Forêt Verte, colosse chauve aux deux haches, voix tonitruante. Vouvoie ses pairs, tutoie Baek Hyang et Chun Yeowun. Tué au ch. 139-140."},
+  {"nom": "Baek Hyang", "genre": "il", "note": "Candidat à la tête de la Forêt Verte, possède un Corps Céleste, très sûr de lui. Vouvoie ses maîtres (ch. 139)."}
 ]
