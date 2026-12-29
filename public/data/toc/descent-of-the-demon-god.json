@@ -4,16 +4,7 @@
   "checkedAt": "2026-12-28",
   "episodeCount": 244,
   "episodeCountSource": "MangaUpdates (244 épisodes en coréen, terminé) https://www.mangaupdates.com/series/2ihgxv6/descent-of-the-demon-god-novel",
-  "gaps": [
-    {
-      "official": [
-        171,
-        180
-      ],
-      "reason": "texte anglais disponible, pas encore traduit",
-      "url": "https://www.webnovel.com/book/descent-of-the-demon-god_28753886700043005/chapter-68-special-type-entity-(3)_82549390748735788"
-    }
-  ],
+  "gaps": [],
   "coverage": [
     {
       "chapters": [
@@ -25,7 +16,7 @@
         244
       ],
       "count": 245,
-      "evidence": "Chapitres numérotés comme le sommaire officiel. 0-67 : les 67 limites entre chapitres de l'ancienne liseuse comparées une à une au texte Webnovel le 2026-12-28 (dernières et premières phrases) ; passages absents de la source wuxiaworld.eu repris de Webnovel (26 entier, parties de 58, 60 et 61). 68-180 : textes Webnovel, à traduire. 181-244 : même découpage que l'ancienne liseuse (179-242), décalage de 2."
+      "evidence": "Chapitres numérotés comme le sommaire officiel. 0-67 : les 67 limites entre chapitres de l'ancienne liseuse comparées une à une au texte Webnovel le 2026-12-28 (dernières et premières phrases) ; passages absents de la source wuxiaworld.eu repris de Webnovel (26 entier, parties de 58, 60 et 61). 68-180 : textes Webnovel, traduits les 2026-12-28 et 2026-12-29, chaque paragraphe comparé à la VO. 181-244 : même découpage que l'ancienne liseuse (179-242), décalage de 2."
     }
   ],
   "entries": [
