@@ -32,10 +32,17 @@
   {"nom": "Ahn Woohong", "genre": "il", "note": "Ministre de la Défense nationale, ancien militaire, ponctuel et direct. Vouvoie Chun Yeowun, qui le tutoie. Allié du Culte depuis le ch. 106."},
   {"nom": "Sura Rao", "genre": "il", "note": "Grand guerrier du clan Rao (ancienne Inde), fier et loyal. Tutoie Chun Yeowun pendant leur combat, puis le vouvoie (« Seigneur ») depuis sa défaite au ch. 105. Tutoie Ashri."},
   {"nom": "Ashri Rao", "genre": "il", "note": "Guerrier barbu du clan Rao, 5e Chakra ouvert, sûr de lui. Appelle Sura « grand guerrier »."},
-  {"nom": "Chun Woojin", "genre": "il", "note": "Seigneur actuel du Culte, père de Chun Yujang, emprisonné 27 ans, Dantian brisé. Digne, patient ; vouvoie Chun Yeowun (« Ancêtre »). Secouru au ch. 109."},
-  {"nom": "Jang Pyeonggak", "genre": "il", "note": "Lettré du clan Wudang, dirigeant de l'Organisation du Wulin, colérique. Vouvoie ses pairs. Perd un bras au ch. 110."},
-  {"nom": "Tang Munsu", "genre": "il", "note": "Vice-président de D.A.N.G Pharmaceutique, dirigeant de l'Organisation du Wulin, calculateur. Vouvoie Jang Pyeonggak et Chun Yeowun."},
+  {"nom": "Chun Woojin", "genre": "il", "note": "Seigneur actuel du Culte, père de Chun Yujang, emprisonné 27 ans, Dantian brisé. Digne, patient ; vouvoie Chun Yeowun (« Ancêtre »). Secouru au ch. 109 ; retrouve son Dantian et l'apparence d'un homme de 40 ans au ch. 114."},
+  {"nom": "Jang Pyeonggak", "genre": "il", "note": "Lettré du clan Wudang, dirigeant de l'Organisation du Wulin, colérique. Vouvoie ses pairs. Tué par Chun Yeowun au ch. 111."},
+  {"nom": "Tang Munsu", "genre": "il", "note": "Vice-président de D.A.N.G Pharmaceutique, dirigeant de l'Organisation du Wulin, calculateur. Vouvoie Jang Pyeonggak et Chun Yeowun. Tué au ch. 111."},
   {"nom": "Oh Taechung", "genre": "il", "note": "Chef du ministère du Wulin (« monsieur le directeur »), politicien autoritaire. Tué par Chun Yeowun au ch. 110."},
-  {"nom": "Mun Ilhyang", "genre": "il", "note": "Président du Groupe Ohshin et de l'Organisation du Wulin, le plus fort des Cinq. Mielleux, « Huhuhu ». Vouvoie les dirigeants."},
-  {"nom": "Geum Sungryong", "genre": "il", "note": "Président de Blade Six, vice-président de l'Organisation du Wulin, impassible. Tutoie Chun Yeowun (ch. 102) et ses employés."}
+  {"nom": "Mun Ilhyang", "genre": "il", "note": "Président du Groupe Ohshin et de l'Organisation du Wulin, le plus fort des Cinq. Mielleux, « Huhuhu ». Vouvoie les dirigeants. Sert un homme caché dans l'ombre, qu'il appelle « Seigneur » (ch. 113)."},
+  {"nom": "Geum Sungryong", "genre": "il", "note": "Président de Blade Six, vice-président de l'Organisation du Wulin, impassible. Tutoie Chun Yeowun (ch. 102) et ses employés."},
+  {"nom": "Deo", "genre": "il", "note": "Comte démon, connu sous le nom de Doun à l'Organisation du Wulin ; modèle son corps à volonté. Tutoie Shakayna, vouvoie Chun Yeowun depuis sa reddition (ch. 112). Noyau arraché puis récupéré, en cocon au siège du Groupe Yongchun depuis le ch. 117."},
+  {"nom": "Kyle", "genre": "il", "note": "Comte démon au visage couvert de cicatrices, se fond dans les ombres. Tutoie tout le monde sauf son Seigneur. Tué au ch. 116 ; Chun Yeowun a hérité de son pouvoir."},
+  {"nom": "Lim Sohye", "genre": "elle", "note": "Gardienne de Portail de rang SS, cheffe de l'équipe SGK, séductrice et sûre d'elle. Vouvoie Chun Yeowun, tutoie Yu Sohwa (« grande sœur Sohwa »). La VO écrit « Im So-hye »."},
+  {"nom": "Pa Jinsang", "genre": "il", "note": "Gardien de Portail de rang A, super-force, équipier de Lim Sohye qu'il vouvoie (« Cheffe »)."},
+  {"nom": "Byun Hoyoung", "genre": "il", "note": "Second Maître de Black Athena, Maître Supérieur, rusé et lâche. Vouvoie ses clients et Chun Yeowun."},
+  {"nom": "Kwak Cheongi", "genre": "il", "note": "Chef de la branche de Qingdao de l'Organisation du Wulin, prudent. Vouvoie Yeom Haekyun."},
+  {"nom": "Yeom Haekyun", "genre": "il", "note": "Chef adjoint de la branche de Qingdao, ambitieux ; a averti Black Athena de l'arrivée de Chun Yeowun."}
 ]
