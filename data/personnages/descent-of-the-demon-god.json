@@ -17,5 +17,11 @@
   {"nom": "Marayun", "genre": "il", "note": "Grand Gardien masqué, Maître Suprême. Vouvoie Chun Yeowun, tutoie Lee Jonghwa. La VO du ch. 72 écrit « Marakyun » ; la VF garde « Marayun »."},
   {"nom": "Lee Jonghwa", "genre": "il", "note": "Gardien de Gauche, surnommé le Roi du Feu. Tutoie Subhyung, vouvoie Marayun."},
   {"nom": "Chun Wookyung", "genre": "il", "note": "Frère cadet du Seigneur, chef de la troisième faction. Calculateur ; se fait appeler Démon Céleste par les siens ; tutoie Hu Bong."},
-  {"nom": "Hu Bong", "genre": "il", "note": "Lieutenant de Chun Yeowun, retrouvé au mont Hangbaek. Vouvoie son Seigneur. Aux ch. 78 à 80, amnésique, il parle comme un enfant et on l'appelle « subordonné »."}
+  {"nom": "Hu Bong", "genre": "il", "note": "Lieutenant de Chun Yeowun, retrouvé au mont Hangbaek. Vouvoie son Seigneur. Aux ch. 78 à 80, amnésique, il parle comme un enfant et on l'appelle « subordonné »."},
+  {"nom": "Mun Ranyeong", "genre": "elle", "note": "Grande Ancienne, épouse de Hu Bong, qu'elle tutoie et surnomme « Bong Bong » ; il l'appelle « Chérie ». Vouvoie Chun Yeowun (« Seigneur », « Seigneur Démon Céleste »), qui la tutoie. Vivait à Datong sous le nom de secrétaire Mun."},
+  {"nom": "Feng Nungkyum", "genre": "il", "note": "Vieux maître de la famille Feng. Vouvoie Chun Yeowun, tutoie Oh Hyeon, qui l'appelle « Aîné »."},
+  {"nom": "Oh Hyeon", "genre": "il", "note": "Chef de branche de l'Organisation du Wulin de Tianjin. Vouvoie Feng Nungkyum et Chun Yeowun."},
+  {"nom": "Bu Dokyun", "genre": "il", "note": "Président des Assurances Six Life, meneur prudent. Présent à Datong (ch. 85 et 90)."},
+  {"nom": "Cho Hyungmu", "genre": "il", "note": "Directeur de la Sécurité intérieure, autoritaire. Vouvoie le commandant Mak, qui le vouvoie. Son fils Hyungman a été tué par Hu Bong (ch. 87)."},
+  {"nom": "Mak Wucheong", "genre": "il", "note": "Général de division, commandant à Datong. Vouvoie Cho Hyungmu, tutoie ses soldats."}
 ]
