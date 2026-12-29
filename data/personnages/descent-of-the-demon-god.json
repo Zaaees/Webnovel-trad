@@ -40,9 +40,15 @@
   {"nom": "Geum Sungryong", "genre": "il", "note": "Président de Blade Six, vice-président de l'Organisation du Wulin, impassible. Tutoie Chun Yeowun (ch. 102) et ses employés."},
   {"nom": "Deo", "genre": "il", "note": "Comte démon, connu sous le nom de Doun à l'Organisation du Wulin ; modèle son corps à volonté. Tutoie Shakayna, vouvoie Chun Yeowun depuis sa reddition (ch. 112). Noyau arraché puis récupéré, en cocon au siège du Groupe Yongchun depuis le ch. 117."},
   {"nom": "Kyle", "genre": "il", "note": "Comte démon au visage couvert de cicatrices, se fond dans les ombres. Tutoie tout le monde sauf son Seigneur. Tué au ch. 116 ; Chun Yeowun a hérité de son pouvoir."},
-  {"nom": "Lim Sohye", "genre": "elle", "note": "Gardienne de Portail de rang SS, cheffe de l'équipe SGK, séductrice et sûre d'elle. Vouvoie Chun Yeowun, tutoie Yu Sohwa (« grande sœur Sohwa »). La VO écrit « Im So-hye »."},
+  {"nom": "Lim Sohye", "genre": "elle", "note": "Gardienne de Portail de rang SS, cheffe de l'équipe SGK, séductrice et sûre d'elle. Vouvoie Chun Yeowun, tutoie Yu Sohwa (« grande sœur Sohwa »). La VO écrit « Im So-hye ». Nano-bombes et reddition au ch. 121, nouvelle secrétaire au ch. 122 : elle vouvoie désormais Yu Sohwa (« Chère aînée »)."},
   {"nom": "Pa Jinsang", "genre": "il", "note": "Gardien de Portail de rang A, super-force, équipier de Lim Sohye qu'il vouvoie (« Cheffe »)."},
   {"nom": "Byun Hoyoung", "genre": "il", "note": "Second Maître de Black Athena, Maître Supérieur, rusé et lâche. Vouvoie ses clients et Chun Yeowun."},
   {"nom": "Kwak Cheongi", "genre": "il", "note": "Chef de la branche de Qingdao de l'Organisation du Wulin, prudent. Vouvoie Yeom Haekyun."},
-  {"nom": "Yeom Haekyun", "genre": "il", "note": "Chef adjoint de la branche de Qingdao, ambitieux ; a averti Black Athena de l'arrivée de Chun Yeowun."}
+  {"nom": "Yeom Haekyun", "genre": "il", "note": "Chef adjoint de la branche de Qingdao, ambitieux ; a averti Black Athena de l'arrivée de Chun Yeowun."},
+  {"nom": "Do Hyeonsu", "genre": "il", "note": "Maître de Black Athena, cheveux gris, a survécu au sang de l'Imoogi (Qi de Terre, régénération). Rejoint le Culte au ch. 122 ; vouvoie Chun Yeowun."},
+  {"nom": "Hagar", "genre": "il", "note": "Chef des démons traîtres, l'homme dans l'ombre ; ses subordonnés l'appellent « Mon roi » et le vouvoient. Tutoie Chun Yeowun, qu'il croit nommé Chun Musung. Tué au ch. 130."},
+  {"nom": "Mun Yikyung", "genre": "il", "note": "Fils aîné de Mun Ilhyang, représentant de l'Organisation du Wulin depuis la mort de Mun Jeongso. Vouvoie son père (« Père »)."},
+  {"nom": "Wang Yicheng", "genre": "il", "note": "Membre du Conseil d'État (« conseiller Wang »), complice de Hagar. Vouvoie Ahn Woohong, qui le vouvoie."},
+  {"nom": "Wei Haesang", "genre": "il", "note": "Secrétaire général de l'Agence de la Défense nationale, barbu à lunettes. Vouvoie Ahn Jungyun et le chef Kang."},
+  {"nom": "Ahn Jungyun", "genre": "il", "note": "Directeur de la Sécurité publique de l'Ouest, à Xi'an, l'air triste. Vouvoie Wei Haesang."}
 ]
